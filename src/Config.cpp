@@ -2,6 +2,7 @@
 
 #include "DefaultIni.h"
 #include "IniEdit.h"
+#include "Profile.h"
 
 #include <windows.h>
 
@@ -104,6 +105,17 @@ Config loadConfig() {
         }
     }
 
+    std::string prof = readString(file, L"Profile", limits::kDefaultProfile);
+    if (prof.size() > static_cast<size_t>(limits::kProfileNameMax)) {
+        prof.resize(limits::kProfileNameMax);
+        cfg.warnings.push_back("Profile name is longer than 24 characters; cut to '" + prof + "'");
+    }
+    if (profile::slug(prof).empty()) {
+        if (!prof.empty()) cfg.warnings.push_back("Profile '" + prof + "' has no letters or digits; using Playthrough 1");
+        prof = limits::kDefaultProfile;
+    }
+    cfg.profile = prof;
+
     const std::string prompt = readString(file, L"ShowPrompt", "1");
     if (prompt == "0" || prompt == "1") cfg.showPrompt = prompt == "1";
     else cfg.warnings.push_back("ShowPrompt '" + prompt + "' is not 0 or 1; using 1");
@@ -149,6 +161,7 @@ bool saveConfig(const Config& cfg) {
     text = ini::setKey(text, "General", "StableRadius", num);
     text = ini::setKey(text, "General", "MaxStoredHorses", std::to_string(cfg.maxHorses));
     text = ini::setKey(text, "General", "ShowPrompt", cfg.showPrompt ? "1" : "0");
+    text = ini::setKey(text, "General", "Profile", cfg.profile);
     static const char* const kLevels[] = {"Error", "Warn", "Info", "Debug"};
     text = ini::setKey(text, "General", "LogLevel", kLevels[static_cast<int>(cfg.logLevel)]);
 

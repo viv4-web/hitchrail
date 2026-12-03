@@ -14,6 +14,11 @@ constexpr float kRadiusMin = 5.0f, kRadiusMax = 50.0f, kRadiusStep = 5.0f, kRadi
 // Most horses the virtual stable keeps. Store is refused with a notice when full.
 constexpr int kMaxHorsesMin = 10, kMaxHorsesMax = 100, kMaxHorsesStep = 10, kMaxHorsesDefault = 50;
 
+// Profiles (one stable file per playthrough).
+constexpr int kMaxProfiles = 10;
+constexpr const char* kDefaultProfile = "Playthrough 1";
+constexpr int kProfileNameMax = 24;  // longer names from the INI are cut
+
 // Menu keys offered (virtual-key codes F7 to F11). F6 is the game's photo mode.
 constexpr int kMenuKeys[] = {0x76, 0x77, 0x78, 0x79, 0x7A};
 constexpr int kMenuKeyCount = 5;
