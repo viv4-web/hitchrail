@@ -53,8 +53,19 @@ Config loadConfig() {
     Config cfg;
     std::wstring file = log::gameDir() + L"Hitchrail.ini";
     if (GetFileAttributesW(file.c_str()) == INVALID_FILE_ATTRIBUTES) writeDefaults(file);
-    cfg.menuKey = parseKey(readString(file, L"MenuKey", "F6"), cfg.menuKey);
-    cfg.logLevel = log::parseLevel(readString(file, L"LogLevel", "Info"), cfg.logLevel);
+    const std::string key = readString(file, L"MenuKey", "F6");
+    const int parsedKey = parseKey(key, -1);
+    if (parsedKey < 0)
+        cfg.warnings.push_back("MenuKey '" + key + "' is not valid (use F1 to F12, A to Z, 0 to 9 or 0x..); using F6");
+    else
+        cfg.menuKey = parsedKey;
+
+    const std::string level = readString(file, L"LogLevel", "Info");
+    const log::Level parsedLevel = log::parseLevel(level, static_cast<log::Level>(-1));
+    if (parsedLevel == static_cast<log::Level>(-1))
+        cfg.warnings.push_back("LogLevel '" + level + "' is not valid (Error, Warn, Info or Debug); using Info");
+    else
+        cfg.logLevel = parsedLevel;
     return cfg;
 }
 

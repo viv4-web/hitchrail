@@ -2,7 +2,7 @@
 
 A virtual stable for **Red Dead Redemption 2 Story Mode**. Store the horse you are riding in a file, bring any stored horse back later at a stable. There is no cap on how many you keep, and the game's own four-slot stable is never touched.
 
-> **Status: 0.0.1, scaffold only.** This build loads, finds Script Hook RDR2 and writes `Hitchrail.log`. It does not store or retrieve horses yet. See the [CHANGELOG](CHANGELOG.md) and the milestones in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+> **Status: 0.0.1, scaffold only, not yet tested in game.** This build is meant to load, find Script Hook RDR2 and write `Hitchrail.log`. It does not store or retrieve horses yet. See the [CHANGELOG](CHANGELOG.md) and the milestones in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Requirements
 
