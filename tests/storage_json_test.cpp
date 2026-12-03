@@ -1,0 +1,77 @@
+// Host-side test for the stable file format. Build and run:
+//   g++ -std=c++20 -Isrc -Ithird_party tests/storage_json_test.cpp src/StorageJson.cpp -o /tmp/storage_json_test && /tmp/storage_json_test
+
+#include "StorageJson.h"
+
+#include <cstdio>
+#include <cstdlib>
+
+using namespace hr::storage;
+
+static int g_failed = 0;
+#define CHECK(cond)                                                          \
+    do {                                                                     \
+        if (!(cond)) {                                                       \
+            std::printf("FAIL line %d: %s\n", __LINE__, #cond);              \
+            ++g_failed;                                                      \
+        }                                                                    \
+    } while (0)
+
+int main() {
+    // Round trip.
+    Data a;
+    HorseRecord h;
+    h.id = "00000000-test-record";
+    h.name = "Test \"Horse\" \xC3\xA4";
+    h.model = "0xA1B2C3D4";
+    h.gender = 1;
+    h.components = {"0x11111111", "0x22222222"};
+    h.bondLevel = 3;
+    h.bondXp = 120;
+    h.stats = nlohmann::json{{"health", 4}};
+    h.storedAt = "2026-12-03T18:00:00Z";
+    a.horses.push_back(h);
+    a.horses.push_back(h);
+    a.horses[1].id = "second";
+
+    std::string text = serialize(a);
+    Data b;
+    std::string err;
+    CHECK(parse(text, b, err));
+    CHECK(b.horses.size() == 2);
+    CHECK(b.horses[0].name == h.name && b.horses[0].model == h.model && b.horses[0].gender == 1);
+    CHECK(b.horses[0].components == h.components);
+    CHECK(b.horses[0].bondLevel == 3 && b.horses[0].bondXp == 120);
+    CHECK(b.horses[0].stats["health"] == 4);
+    CHECK(b.horses[1].id == "second");
+    CHECK(serialize(b) == text);  // stable output
+
+    // Empty file content produced by us.
+    Data empty;
+    Data c;
+    CHECK(parse(serialize(empty), c, err) && c.horses.empty());
+
+    // Rejections keep the output untouched.
+    Data d;
+    d.horses.push_back(h);
+    CHECK(!parse("", d, err) && d.horses.size() == 1);
+    CHECK(!parse("{not json", d, err));
+    CHECK(!parse("[]", d, err));
+    CHECK(!parse("{\"horses\":[]}", d, err));                      // no schema
+    CHECK(!parse("{\"schema\":2,\"horses\":[]}", d, err));         // newer schema
+    CHECK(err.find("schema 2") != std::string::npos);
+    CHECK(!parse("{\"schema\":1}", d, err));                       // no horses
+    CHECK(!parse("{\"schema\":1,\"horses\":[1]}", d, err));        // entry not an object
+    CHECK(!parse("{\"schema\":1,\"horses\":[{\"name\":\"x\"}]}", d, err));  // no id
+    CHECK(d.horses.size() == 1);
+
+    // Lenient about missing optional fields.
+    CHECK(parse("{\"schema\":1,\"horses\":[{\"id\":\"x\"}]}", d, err) && d.horses.size() == 1 && d.horses[0].id == "x");
+
+    if (g_failed) {
+        std::printf("%d check(s) failed\n", g_failed);
+        return 1;
+    }
+    std::printf("storage_json_test: all checks passed\n");
+    return 0;
+}

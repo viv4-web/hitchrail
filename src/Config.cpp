@@ -30,6 +30,13 @@ void writeDefaults(const std::wstring& file) {
 
 }  // namespace
 
+namespace {
+Config g_config;
+}
+
+const Config& config() { return g_config; }
+void setConfig(const Config& cfg) { g_config = cfg; }
+
 int parseKey(const std::string& text, int fallback) {
     std::string s;
     for (char c : text)
@@ -59,6 +66,17 @@ Config loadConfig() {
         cfg.warnings.push_back("MenuKey '" + key + "' is not valid (use F1 to F12, A to Z, 0 to 9 or 0x..); using F6");
     else
         cfg.menuKey = parsedKey;
+
+    const std::string radius = readString(file, L"StableRadius", "15");
+    char* end = nullptr;
+    const float r = std::strtof(radius.c_str(), &end);
+    if (end == radius.c_str() || *end != '\0' || r < 1.0f || r > 200.0f)
+        cfg.warnings.push_back("StableRadius '" + radius + "' is not a number from 1 to 200; using 15");
+    else
+        cfg.stableRadius = r;
+
+    // Hidden debug flag, not in the default INI: writes one dummy record each time the menu opens.
+    cfg.writeTestRecord = readString(file, L"WriteTestRecord", "0") == "1";
 
     const std::string level = readString(file, L"LogLevel", "Info");
     const log::Level parsedLevel = log::parseLevel(level, static_cast<log::Level>(-1));
