@@ -43,6 +43,9 @@ void logChanges(const Flags& f, const State& s) {
     diff("mission", g_flags.mission, f.mission);
     diff("wanted", g_flags.wanted, f.wanted);
     diff("onFoot", g_flags.onFoot, f.onFoot);
+    if ((!g_haveFlags || !g_flags.nearStable) && f.nearStable)  // once per approach
+        HR_INFO("Stable approach: %s, position source '%s' at (%.2f, %.2f, %.2f); player (%.2f, %.2f, %.2f), %.1f m",
+                s.nearestStable, s.source, s.stableX, s.stableY, s.stableZ, s.x, s.y, s.z, s.nearestDistance);
     if (g_haveFlags && g_flags.nearStable != f.nearStable)
         HR_DEBUG("context: nearStable %s -> %s; player (%.2f, %.2f, %.2f), %s '%s' at (%.2f, %.2f, %.2f), %.1f m",
                  g_flags.nearStable ? "true" : "false", f.nearStable ? "true" : "false", s.x, s.y, s.z, s.source, s.nearestStable,

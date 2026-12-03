@@ -91,7 +91,13 @@ The menu key itself (`MenuKey`, default F7) is read with the Win32 `GetAsyncKeyS
 
 ## Text and drawing
 
-The native DB has no `SET_TEXT_SCALE`-style text natives under `HUD`, so the menu uses the `UIDEBUG::_BG_*` text natives with `GRAPHICS::DRAW_RECT`. Text sizes and positions (`Menu.cpp`) are first guesses, untested.
+Text is drawn the way the game's own scripts do it (changed in M1.3 after the M1.1 test): `SET_TEXT_SCALE(scale, scale)` (`0x4170B650590B3B00`, called by hand, not in the pinned DB commit; hash from the RDR2Mods native DB and scripthookrdr2dotnet `Console.cs`, Zlib), `HUD::_SET_TEXT_COLOR` (`0x50A41AD966910F03`), `MISC::VAR_STRING(10, "LITERAL_STRING", text)` (`0xFA925AC00EB830B9`) and `HUD::_DISPLAY_TEXT(text, x, y)` (`0xD79334A4BB99BAD1`), x and y in 0..1 screen fractions. **Finding (in game, M1.1):** the `UIDEBUG::_BG_DISPLAY_TEXT` path printed font tags literally (`<FONT FACE='$title1'>HITCHRAIL</FONT>`); it does not parse RDR2 text markup. The `_DISPLAY_TEXT` path is the one the community uses with markup (a RDR2Mods forum thread on changing the draw-text font wraps the string in `<FONT ...>` tags for it). Untested in game until M1.3.
+
+There is no text-measuring native (scripthookrdr2dotnet's own `GetTextLength` just returns the string length). Alignment and fitting use a conservative estimate, `layout::kCharPx` = 34 design pixels per glyph at scale 1 (`Layout.h`, host-tested): text is shrunk to fit its box and, if it still does not fit, cut with "...". Sizes are first guesses; tune from the screenshot.
+
+### Screen size
+
+`GRAPHICS::GET_SCREEN_RESOLUTION` returned 1280x720 on a 2560x1440 game. The menu now takes the aspect ratio from the game window's client rect (`GetClientRect`, USER32) and logs both. Layout uses 0..1 fractions, so only the aspect matters.
 
 ## Cutscenes
 
@@ -122,7 +128,7 @@ Names come from the femga/rdr3_discoveries texture lists (`useful_info_from_rpfs
 
 ### Fonts
 
-Text uses the game's font tags: `<FONT FACE='$title1'>...</FONT>`. The exact tag names (`$title1`, `$title2`, `$body`) are **unverified guesses** from memory of community scripts; no source was found to confirm them. If the game ignores a tag the text shows in the default font (or the tag text shows); change `FontTitle`, `FontHeader`, `FontBody` in `Hitchrail.ini` (empty value = default font), or set `PlainMenu=1`.
+Text uses the game's font tags: `<FONT FACE='$title1'>...</FONT>`, drawn through `_DISPLAY_TEXT` (see Text and drawing). An empty Font* INI value means no tag and the default font. The exact tag names (`$title1`, `$title2`, `$body`) are **unverified guesses** from memory of community scripts; no source was found to confirm them. If the game ignores a tag the text shows in the default font (or the tag text shows); change `FontTitle`, `FontHeader`, `FontBody` in `Hitchrail.ini` (empty value = default font), or set `PlainMenu=1`.
 
 ### Stable-hand model
 
