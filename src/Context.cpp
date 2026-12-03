@@ -50,7 +50,7 @@ void logChanges(const Flags& f, const State& s) {
     else if (!g_haveFlags)
         HR_DEBUG("context: nearStable %s (first reading)", f.nearStable ? "true" : "false");
     if (!g_haveFlags || std::strcmp(g_flags.source, f.source) != 0)
-        HR_INFO("context: stable position source is '%s' for %s: (%.2f, %.2f, %.2f); player (%.2f, %.2f, %.2f), %.1f m",
+        HR_DEBUG("context: stable position source is '%s' for %s: (%.2f, %.2f, %.2f); player (%.2f, %.2f, %.2f), %.1f m",
                 f.source, f.nearest, s.stableX, s.stableY, s.stableZ, s.x, s.y, s.z, s.nearestDistance);
     if (!g_haveFlags || std::strcmp(g_flags.nearest, f.nearest) != 0)
         HR_DEBUG("context: nearest stable '%s' (%.0f m)", f.nearest, s.nearestDistance);

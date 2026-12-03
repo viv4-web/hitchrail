@@ -107,7 +107,7 @@ The DB has no `CUTSCENE` namespace. Context treats "player control is off" (`IS_
 | `generic_textures` | `selection_box_bg_1d` | row backgrounds and hint backgrounds (tinted dark) | untested |
 | `menu_textures` | `divider_line` | thin white divider above the description | untested |
 
-Names come from the femga/rdr3_discoveries texture lists (`useful_info_from_rpfs/textures/menu_textures`, commit 477aaaccadb7f0c042286611d9939009636cff12). If a dictionary does not load in 3 s, or its texture draws nothing, the matching part is drawn with plain rectangles; the log says "texture dictionary ... did not load". The red selection outline is four `DRAW_RECT` bars, not a texture (no verified red outline texture was found). No controller button glyph texture was found, so controller hints use the letters `[A]` / `[B]`.
+Names come from the femga/rdr3_discoveries texture lists (`useful_info_from_rpfs/textures/menu_textures`, commit 477aaaccadb7f0c042286611d9939009636cff12). If a dictionary does not load in 3 s, the matching part is drawn with plain rectangles; the log says "texture dictionary ... did not load". A texture *name* that does not exist in a loaded dictionary cannot be detected (no usable native), so it draws nothing and logs nothing; check the menu visually. The red selection outline is four `DRAW_RECT` bars, not a texture (no verified red outline texture was found). No controller button glyph texture was found, so controller hints use the letters `[A]` / `[B]`.
 
 | Native | Hash | Use |
 | --- | --- | --- |
@@ -130,4 +130,4 @@ Text uses the game's font tags: `<FONT FACE='$title1'>...</FONT>`. The exact tag
 
 ### GET_MISSION_FLAG
 
-The DB has no description for `GET_MISSION_FLAG` / `SET_MISSION_FLAG`. In the M1 test the flag went false -> true in free roam near Valentine's stable, so it is not a reliable "on a mission" signal. It is now debounced (must stay true 5 s); raw changes are logged at Info with the player position. Not resolved: collect more logs.
+The DB has no description for `GET_MISSION_FLAG` / `SET_MISSION_FLAG`. In the M1 test the flag went false -> true in free roam near Valentine's stable, so it is not a reliable "on a mission" signal. It is now debounced (must stay true 5 s); raw changes are logged at Info with the player position. Not resolved: collect more logs. The 5 s debounce only filters short blips; if the flag stays true in free roam the menu is still refused as "Not during a mission".

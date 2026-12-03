@@ -1,7 +1,7 @@
 #pragma once
 // Hard limits and defaults of the settings that can be changed in the INI or in the in-game Settings menu.
 //
-// Forks may change these numbers; nothing else needs to change. The INI loader clamps to them (and logs it),
+// Forks may change these numbers (that is the one place to do it); nothing else needs to change. The INI loader clamps to them (and logs it),
 // and the Settings menu steps through exactly these values.
 
 #include <cmath>

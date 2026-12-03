@@ -366,13 +366,13 @@ void saveSettings() {
 
 void drawMenu() {
     if (g_screenId == Screen::Settings) {
-        drawPanel("SETTINGS");
+        drawPanel("Settings");
         for (int i = 0; i < SettingCount; ++i) drawRow(i, settingLabel(i), settingValue(i), i == g_settingSel, true);
         drawFooter(settingDescription(g_settingSel));
         drawHints({{g_usingPad ? "B" : "Esc", "Cancel"}, {g_usingPad ? "A" : "Enter", "Save"}, {g_usingPad ? "D-pad" : "Left/Right", "Change"}});
         return;
     }
-    drawPanel("HORSES");
+    drawPanel("Horses");
     for (int i = 0; i < ItemCount; ++i) drawRow(i, itemLabel(i), "", i == g_selected, itemEnabled(i));
     drawFooter(itemDescription(g_selected));
     drawHints({{g_usingPad ? "B" : "Esc", "Back"}, {g_usingPad ? "A" : "Enter", "Select"}});
@@ -433,7 +433,7 @@ void step() {
                 }
             } else if (PAD::IS_DISABLED_CONTROL_JUST_PRESSED(0, kAccept)) {
                 if (settings) saveSettings();
-                else if (itemEnabled(g_selected)) activate(g_selected);
+                else activate(g_selected);  // Store is greyed but still explains itself
             }
         }
         if (g_open) drawMenu();
@@ -455,7 +455,7 @@ void step() {
                 UiPrompt::tick(false);
                 if (cfg.writeTestRecord) {
                     const bool ok = Storage::upsert(Storage::makeTestRecord());
-                    notice(ok ? "Test record written (WriteTestRecord=1)" : "Test record FAILED, see Hitchrail.log");
+                    notice(ok ? "Test record written (WriteTestRecord=1)" : Storage::full() ? "Stable is full, test record refused" : "Test record FAILED, see Hitchrail.log");
                 }
             } else {
                 notice(refusal(s));

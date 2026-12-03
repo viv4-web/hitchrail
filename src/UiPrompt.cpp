@@ -31,6 +31,7 @@ void create() {
     g_prompt = HUD::_UI_PROMPT_REGISTER_BEGIN();
     HUD::_UI_PROMPT_SET_CONTROL_ACTION(g_prompt, kControl);
     HUD::_UI_PROMPT_SET_TEXT(g_prompt, varString("Hitchrail stable"));
+    HUD::_UI_PROMPT_SET_STANDARD_MODE(g_prompt, false);  // plain press, not hold; untested
     HUD::_UI_PROMPT_SET_ENABLED(g_prompt, false);
     HUD::_UI_PROMPT_SET_VISIBLE(g_prompt, false);
     HUD::_UI_PROMPT_REGISTER_END(g_prompt);

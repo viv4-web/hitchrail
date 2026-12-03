@@ -59,10 +59,8 @@ inline std::string setKey(const std::string& text, const std::string& section, c
         const size_t eq = t.find('=');
         if (eq == std::string::npos) continue;
         if (detail::lower(detail::trim(t.substr(0, eq))) == wantKey) {
-            const size_t lead = lines[i].find_first_not_of(" \t");
             const size_t eqRaw = lines[i].find('=');
             lines[i] = lines[i].substr(0, eqRaw + 1) + value;
-            (void)lead;
             std::string out;
             for (const std::string& l : lines) out += l + eol;
             return out;
