@@ -72,8 +72,9 @@ State evaluate(float stableRadius) {
 
     float best = -1.0f;
     for (const data::StableSite& site : data::kStables) {
-        const float dx = pos.x - site.x, dy = pos.y - site.y, dz = pos.z - site.z;
-        const float d = std::sqrt(dx * dx + dy * dy + dz * dz);
+        // Horizontal distance only: the stable-hand sits on a slope or a porch, and height says little.
+        const float dx = pos.x - site.x, dy = pos.y - site.y;
+        const float d = std::sqrt(dx * dx + dy * dy);
         if (best < 0.0f || d < best) {
             best = d;
             s.nearestStable = site.name;
@@ -93,15 +94,14 @@ State evaluate(float stableRadius) {
     else s.reason = Reason::Ok;
 
     logChanges(f, s);
+    g_state = s;  // a fresh evaluation also refreshes the cache, so update() never serves something older
+    g_lastEval = GetTickCount64();
     return s;
 }
 
 const State& update(float stableRadius) {
     const ULONGLONG now = GetTickCount64();
-    if (g_lastEval == 0 || now - g_lastEval >= 250) {
-        g_state = evaluate(stableRadius);
-        g_lastEval = now;
-    }
+    if (g_lastEval == 0 || now - g_lastEval >= 250) evaluate(stableRadius);
     return g_state;
 }
 

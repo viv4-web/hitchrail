@@ -68,6 +68,34 @@ int main() {
     // Lenient about missing optional fields.
     CHECK(parse("{\"schema\":1,\"horses\":[{\"id\":\"x\"}]}", d, err) && d.horses.size() == 1 && d.horses[0].id == "x");
 
+    // Wrong-typed known fields are rejected, not thrown.
+    Data e;
+    CHECK(!parse("{\"schema\":1,\"horses\":[{\"id\":\"x\",\"gender\":\"boy\"}]}", e, err));
+    CHECK(!parse("{\"schema\":1,\"horses\":[{\"id\":\"x\",\"name\":null}]}", e, err));
+    CHECK(!parse("{\"schema\":1,\"horses\":[{\"id\":5}]}", e, err));
+    CHECK(!parse("{\"schema\":1,\"horses\":[{\"id\":\"x\",\"bond\":{\"level\":\"high\"}}]}", e, err));
+    CHECK(!parse("{\"schema\":1,\"horses\":[{\"id\":\"x\",\"components\":[1]}]}", e, err));
+    CHECK(!parse("{\"schema\":1,\"horses\":[{\"id\":\"x\",\"stats\":[]}]}", e, err));
+    CHECK(e.horses.empty());
+
+    // Unknown fields survive a re-save.
+    Data f;
+    CHECK(parse("{\"schema\":1,\"future\":{\"a\":1},\"horses\":[{\"id\":\"x\",\"newField\":[1,2]}]}", f, err));
+    Data g;
+    CHECK(parse(serialize(f), g, err));
+    CHECK(g.extra["future"]["a"] == 1);
+    CHECK(g.horses[0].extra["newField"].size() == 2);
+
+    // Invalid UTF-8 in a name does not make saving throw.
+    Data u;
+    HorseRecord bad;
+    bad.id = "u";
+    bad.name = std::string("bad\xFF\xFE name");
+    u.horses.push_back(bad);
+    std::string ut = serialize(u);
+    Data v;
+    CHECK(parse(ut, v, err) && v.horses.size() == 1);
+
     if (g_failed) {
         std::printf("%d check(s) failed\n", g_failed);
         return 1;

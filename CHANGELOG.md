@@ -11,9 +11,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - `Menu`: `MenuKey` opens a native-drawn menu only when Context allows it, otherwise a notice says why. Items: "Store current horse (coming soon)", "Stored horses (N)", "Close". Keyboard (arrows, Enter, Backspace) and controller (D-pad, A, B).
 - `Storage`: `Hitchrail\stable.json`, schema 1, atomic write with `.bak`, loaded at startup with the count logged. Hidden `WriteTestRecord=1` debug flag.
 - `SaveScope`: research result, single shared file (no reliable save-slot native).
-- `StableRadius` in `Hitchrail.ini`.
+- `StableRadius` in `Hitchrail.ini`. An `Hitchrail.ini` created by 0.0.x has no such line; the default 15 m is then used. Delete the file to get the new one.
 - Host unit test for the JSON layer, run in CI.
 - `docs/NATIVES.md`: every native used, control hashes, stable positions, save-slot findings.
+
+### Fixed (found in review)
+- A stable file with a wrong-typed field no longer kills the script thread: it counts as unreadable, so the `.bak` is tried and the file is never overwritten.
+- Saving no longer fails on invalid UTF-8 in a field (replaced instead).
+- Unknown fields in `stable.json` (top level and per horse) are kept on re-save.
+- The menu no longer closes one frame after opening because of a stale cached context.
+- Distance to a stable is horizontal only.
 
 ### Verified
 - M0 passed in game on RDR2 1.0.1491.50 / Script Hook RDR2 1.0.0.1: all seven Script Hook export names resolve.
