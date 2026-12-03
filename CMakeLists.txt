@@ -1,5 +1,9 @@
 cmake_minimum_required(VERSION 3.20)
-project(Hitchrail VERSION 0.0.2 LANGUAGES CXX)
+project(Hitchrail VERSION 0.1.0 LANGUAGES CXX)
+
+# Pre-release label shown in the log and the zip name. Empty it for a final release.
+set(HITCHRAIL_VERSION_SUFFIX "-m1" CACHE STRING "Version suffix, e.g. -m1")
+set(HITCHRAIL_VERSION_FULL "${PROJECT_VERSION}${HITCHRAIL_VERSION_SUFFIX}")
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -17,6 +21,7 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_D
 
 add_library(Hitchrail SHARED
   src/main.cpp
+  src/StorageJson.cpp
   src/Config.cpp
   src/Log.cpp
   src/ScriptHook.cpp
@@ -49,7 +54,7 @@ target_link_libraries(Hitchrail PRIVATE "${SH_IMPLIB}" version)
 
 # `ninja package` -> build/Hitchrail-<version>.zip
 set(STAGE "${CMAKE_BINARY_DIR}/stage")
-set(ZIP_NAME "Hitchrail-${PROJECT_VERSION}.zip")
+set(ZIP_NAME "Hitchrail-${HITCHRAIL_VERSION_FULL}.zip")
 add_custom_target(package
   COMMAND ${CMAKE_COMMAND} -E rm -rf "${STAGE}"
   COMMAND ${CMAKE_COMMAND} -E make_directory "${STAGE}"

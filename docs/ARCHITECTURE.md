@@ -12,12 +12,12 @@ A *virtual stable*: storing a horse snapshots it through public script natives, 
 | --- | --- | --- |
 | `main.cpp` | `DllMain`, script thread | M0 |
 | `ScriptHook` | Import declarations for `ScriptHookRDR2.dll`, native call marshalling | M0 |
-| `Config` | Reads `Hitchrail.ini` (`MenuKey`, `LogLevel`) | M0 |
+| `Config` | Reads `Hitchrail.ini` (`MenuKey`, `StableRadius`, `LogLevel`) | M0, M1 |
 | `Log` | `Hitchrail.log`; keeps the previous run as `Hitchrail.old.log` | M0 |
-| `Context` | In Story Mode, on foot near a stable, no mission, cutscene or wanted level | stub (M1) |
-| `Menu` | Hand-drawn native menu: list, store, retrieve, rename, release | stub (M1) |
-| `Storage` | JSON with schema version, atomic writes (temp file + rename), backup | stub (M1) |
-| `SaveScope` | One file per save so playthroughs do not mix | stub (M1) |
+| `Context` | In Story Mode, alive, on foot, controls on (no cutscene), no mission, not wanted, within `StableRadius` of a stable; logs every change at Debug | M1 |
+| `Menu` | Native-drawn menu (`MenuKey`), notice when Context refuses; Store/Retrieve items are placeholders | M1 |
+| `Storage` + `StorageJson` | `Hitchrail\stable.json`, schema 1, atomic write + `.bak`; JSON layer is host-tested | M1 |
+| `SaveScope` | One shared file; no native identifies the save slot (see `docs/NATIVES.md`) | M1 |
 | `HorseSnapshot` | Read the active horse: model, components, name, gender, bond, cores, stats | stub (M2) |
 | `HorseRestore` | Spawn, apply, set active, wait until valid | stub (M2) |
 
@@ -41,6 +41,31 @@ A *virtual stable*: storing a horse snapshots it through public script natives, 
    `tools/check_imports.sh` (run in CI) checks that the import table lists exactly these names.
 3. **Why not look the DLL up at runtime (0.0.1):** `GetModuleHandle` in `DllMain` found no `ScriptHookRDR2.dll` in the process on RDR2 1.0.1491.50 (first in-game log), so the loader order cannot be relied on. A normal import makes Windows load Script Hook first.
 4. **Cost of the import:** if Script Hook is missing, or any of the seven names is not exported by the installed version, Windows refuses to load the ASI and Hitchrail cannot write a log. A missing `Hitchrail.log` therefore means the import failed.
+
+## Menu, input and context (M1)
+
+- **Open:** `MenuKey` (default F6, read with `GetAsyncKeyState` only while the game window has focus). If `Context` says no, a three-second notice gives the reason ("Go to a stable (nearest: Valentine, 143 m)").
+- **While open:** all game controls are disabled each frame (`DISABLE_ALL_CONTROL_ACTIONS`) and the menu reads the *frontend* controls with `IS_DISABLED_CONTROL_JUST_PRESSED`, which cover keyboard (arrows, Enter, Backspace) and controller (D-pad, A, B). The menu closes by itself if Context stops allowing it.
+- **Drawing:** `DRAW_RECT` plus the `UIDEBUG::_BG_*` text natives; no UI library. Text goes through `VAR_STRING(10, "LITERAL_STRING", text)` called by hand.
+- **Context** is evaluated at most every 250 ms (and fresh when the key is pressed). Every flag change is logged at Debug level.
+
+## Storage (M1)
+
+`Hitchrail\stable.json` next to `RDR2.exe`:
+
+```json
+{ "schema": 1, "horses": [ { "id": "", "name": "", "model": "0x...", "gender": 0,
+  "components": ["0x..."], "bond": { "level": 0, "xp": 0 }, "stats": {}, "storedAt": "ISO 8601 UTC" } ] }
+```
+
+- Loaded when the script thread starts; the log says how many horses it found.
+- Saving writes `stable.json.tmp`, copies the current file to `stable.json.bak`, then renames the temp file over `stable.json` (`MoveFileEx`, replace, write-through).
+- A file that exists but cannot be read is never overwritten: the `.bak` is tried, and if that fails too the store is read-only for the session. If the main file was bad and the `.bak` good, the bad file is moved to `stable.json.corrupt` before the next save and the good `.bak` is left alone.
+- `src/StorageJson.*` is pure C++ (no Windows calls) and is unit-tested on the build host: `tests/storage_json_test.cpp`, run by CI. The file handling in `Storage.cpp` is Win32 only and is checked in game.
+
+### Hidden debug flag
+
+`WriteTestRecord=1` under `[General]` in `Hitchrail.ini` (not in the default file) writes one dummy record (fixed id `00000000-test-record`, replaced rather than added) each time the menu opens. Use it to check the round trip: open the menu, restart the game with the flag at 0, and "Stored horses (1)" plus a `Storage: loaded 1 stored horse(s)` log line show the file was read back.
 
 ## Loading and safety
 

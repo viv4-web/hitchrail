@@ -21,6 +21,16 @@ tools/check_imports.sh build/Hitchrail.asi
 
 Expected DLLs: `KERNEL32.dll`, `msvcrt.dll`, `VERSION.dll`, `ScriptHookRDR2.dll`. CI runs the same script.
 
+## Tests
+
+The JSON layer has a host-side unit test (needs a normal `g++`, which CI has):
+
+```sh
+g++ -std=c++20 -Isrc -Ithird_party tests/storage_json_test.cpp src/StorageJson.cpp -o /tmp/storage_json_test && /tmp/storage_json_test
+```
+
+Everything that touches the game is checked by running it. Record results in [docs/NATIVES.md](docs/NATIVES.md).
+
 ## Regenerate the native declarations
 
 `src/natives/natives.h` is generated from [alloc8or/rdr3-nativedb-data](https://github.com/alloc8or/rdr3-nativedb-data) at a pinned commit:

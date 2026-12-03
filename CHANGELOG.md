@@ -4,6 +4,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [0.1.0-m1] - unreleased (M1, test build)
+
+### Added
+- `Context`: Story Mode, alive, on foot, player control on, no mission, not wanted, within `StableRadius` (default 15 m) of one of seven hard-coded stables. Every change is logged at Debug level.
+- `Menu`: `MenuKey` opens a native-drawn menu only when Context allows it, otherwise a notice says why. Items: "Store current horse (coming soon)", "Stored horses (N)", "Close". Keyboard (arrows, Enter, Backspace) and controller (D-pad, A, B).
+- `Storage`: `Hitchrail\stable.json`, schema 1, atomic write with `.bak`, loaded at startup with the count logged. Hidden `WriteTestRecord=1` debug flag.
+- `SaveScope`: research result, single shared file (no reliable save-slot native).
+- `StableRadius` in `Hitchrail.ini`.
+- Host unit test for the JSON layer, run in CI.
+- `docs/NATIVES.md`: every native used, control hashes, stable positions, save-slot findings.
+
+### Verified
+- M0 passed in game on RDR2 1.0.1491.50 / Script Hook RDR2 1.0.0.1: all seven Script Hook export names resolve.
+
 ## [0.0.2] - 2026-12-03
 
 ### Changed

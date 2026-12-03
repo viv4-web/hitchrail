@@ -20,6 +20,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y mingw-w64 cmake ninja-build
 
+      - name: Unit tests (host)
+        run: |
+          g++ -std=c++20 -Wall -Wextra -Isrc -Ithird_party tests/storage_json_test.cpp src/StorageJson.cpp -o storage_json_test
+          ./storage_json_test
+
       - name: Configure
         run: cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64-x86_64.cmake -DCMAKE_BUILD_TYPE=Release
 

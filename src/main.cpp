@@ -9,6 +9,8 @@
 
 #include "Config.h"
 #include "Log.h"
+#include "Menu.h"
+#include "Storage.h"
 #include "ScriptHook.h"
 #include "Version.h"
 
@@ -34,7 +36,11 @@ void scriptMain() {
         HR_INFO("ScriptHookRDR2.dll file version: %s", hookVer.empty() ? "unknown" : hookVer.c_str());
         HR_INFO("RDR2.exe file version: %s", gameVersion().c_str());
         HR_INFO("alive: script thread is running");
-        for (;;) sh::scriptWait(0);  // M1 adds the menu here
+        hr::Storage::load();
+        for (;;) {
+            hr::Menu::tick();  // never throws
+            sh::scriptWait(0);
+        }
     } catch (...) {
         HR_ERROR("script thread stopped by an unexpected exception");
     }
@@ -48,8 +54,10 @@ void onAttach(HINSTANCE self) {
     sh::referenceAllImports();
 
     hr::Config cfg = hr::loadConfig();
+    hr::setConfig(cfg);
     hr::log::setLevel(cfg.logLevel);
-    HR_INFO("Config: MenuKey=0x%02X LogLevel=%d", cfg.menuKey, static_cast<int>(cfg.logLevel));
+    HR_INFO("Config: MenuKey=0x%02X StableRadius=%.1f LogLevel=%d%s", cfg.menuKey, cfg.stableRadius,
+            static_cast<int>(cfg.logLevel), cfg.writeTestRecord ? " WriteTestRecord=1" : "");
     for (const std::string& w : cfg.warnings) HR_WARN("Hitchrail.ini: %s", w.c_str());
 
     sh::scriptRegister(self, scriptMain);

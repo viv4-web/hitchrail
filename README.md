@@ -2,7 +2,7 @@
 
 A virtual stable for **Red Dead Redemption 2 Story Mode**. Store the horse you are riding in a file, bring any stored horse back later at a stable. There is no cap on how many you keep, and the game's own four-slot stable is never touched.
 
-> **Status: 0.0.2, scaffold only.** This build loads, registers a script and writes `Hitchrail.log`. It does not store or retrieve horses yet. See the [CHANGELOG](CHANGELOG.md) and the milestones in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+> **Status: 0.1.0-m1, pre-release.** The menu opens at a stable and the storage file works, but **storing and retrieving horses is not implemented yet** (planned for v0.1). See the [CHANGELOG](CHANGELOG.md). It does not store or retrieve horses yet. See the [CHANGELOG](CHANGELOG.md) and the milestones in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Requirements
 
@@ -19,15 +19,19 @@ Hitchrail needs nothing else: no .NET, no Visual C++ runtime, no MinGW DLLs.
 
 ## Uninstall
 
-Delete `Hitchrail.asi`, `Hitchrail.ini`, `Hitchrail.log`, `Hitchrail.old.log` and the `Hitchrail` folder (once it exists) from the game folder. Hitchrail never edits your save file.
+Delete `Hitchrail.asi`, `Hitchrail.ini`, `Hitchrail.log`, `Hitchrail.old.log` and the `Hitchrail` folder (it holds your stored horses) from the game folder. Hitchrail never edits your save file.
 
 ## Story Mode only. Remove before going Online
 
 Mods can get an account banned in RDR Online. **Delete `Hitchrail.asi` (and Script Hook RDR2) before you play Online.** Hitchrail is not built for, tested on or supported in Online or RedM.
 
+## Using it (current build)
+
+Walk up to a stable (on foot, not in a mission or cutscene, not wanted) and press `F6`. Arrow keys or D-pad to move, Enter or A to select, Backspace or B to close. Away from a stable the key shows a short notice instead. The menu items are placeholders for now.
+
 ## Settings
 
-`Hitchrail.ini` is created on first start. `MenuKey` (default `F6`) and `LogLevel` (`Error`, `Warn`, `Info`, `Debug`).
+`Hitchrail.ini` is created on first start. `MenuKey` (default `F6`), `StableRadius` (metres, default `15`) and `LogLevel` (`Error`, `Warn`, `Info`, `Debug`).
 
 ## Report bugs
 

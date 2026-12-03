@@ -1,5 +1,38 @@
 #pragma once
-// Is the player in Story Mode, on foot near a stable, not in a mission or cutscene, not wanted? (M1)
-// Stub: no behaviour in M0.
+// Is it fine to open the Hitchrail menu right now? Story Mode, alive, on foot, controls on (no cutscene),
+// no mission, no law incident, and within StableRadius of a stable. Every change of any condition is
+// logged at Debug level.
 
-namespace hr::Context {}  // namespace hr::Context
+namespace hr::Context {
+
+enum class Reason {
+    Ok,
+    Online,        // a multiplayer session is running
+    Dead,
+    Cutscene,      // player control is off (cutscene or scripted sequence)
+    Mission,
+    Wanted,
+    NotOnFoot,     // mounted, in a vehicle
+    NotNearStable,
+};
+
+struct State {
+    Reason reason = Reason::NotNearStable;
+    const char* nearestStable = "";
+    float nearestDistance = -1.0f;  // metres, -1 if unknown
+    float x = 0, y = 0, z = 0;      // player position
+};
+
+// Re-evaluate now (at most once per frame is enough).
+State evaluate(float stableRadius);
+
+// Re-evaluate at most every 250 ms, otherwise return the last result. Logs changes at Debug level.
+const State& update(float stableRadius);
+
+// Short text for the on-screen notice, e.g. "Go to a stable".
+const char* message(Reason reason);
+
+// Stable identifier for logs, e.g. "NotNearStable".
+const char* name(Reason reason);
+
+}  // namespace hr::Context
