@@ -274,6 +274,30 @@ bool upsert(const storage::HorseRecord& record) {
     return true;
 }
 
+const storage::HorseRecord* find(const std::string& id) {
+    for (const storage::HorseRecord& h : g_data.horses)
+        if (h.id == id) return &h;
+    return nullptr;
+}
+
+bool remove(const std::string& id) {
+    storage::Data next = g_data;
+    size_t before = next.horses.size();
+    for (size_t i = 0; i < next.horses.size(); ++i)
+        if (next.horses[i].id == id) {
+            next.horses.erase(next.horses.begin() + static_cast<std::ptrdiff_t>(i));
+            break;
+        }
+    if (next.horses.size() == before) {
+        HR_WARN("Storage: remove: no record '%s'", id.c_str());
+        return false;
+    }
+    if (!save(next)) return false;
+    g_data = std::move(next);
+    HR_INFO("Storage: removed record '%s'; %llu stored horse(s) now", id.c_str(), static_cast<unsigned long long>(g_data.horses.size()));
+    return true;
+}
+
 storage::HorseRecord makeTestRecord() {
     storage::HorseRecord h;
     h.id = "00000000-test-record";

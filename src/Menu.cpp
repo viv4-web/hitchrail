@@ -2,6 +2,9 @@
 
 #include "Config.h"
 #include "Context.h"
+#include "HorseInfo.h"
+#include "HorseRestore.h"
+#include "HorseSnapshot.h"
 #include "Layout.h"
 #include "MenuScene.h"
 #include "TextMarkup.h"
@@ -9,6 +12,7 @@
 #include "Profile.h"
 #include "Log.h"
 #include "ScriptHook.h"
+#include "StableOps.h"
 #include "Storage.h"
 #include "UiPrompt.h"
 #include "natives/natives.h"
@@ -48,9 +52,16 @@ int g_profIdx = 0;  // == g_profList.size() means "New profile..."
 bool profileCanCreate() { return static_cast<int>(g_profList.size()) < limits::kMaxProfiles; }
 int profileChoices() { return static_cast<int>(g_profList.size()) + (profileCanCreate() ? 1 : 0); }
 bool profileIsNew() { return g_profIdx >= static_cast<int>(g_profList.size()); }
-enum class Screen { Main, Settings };
+enum class Screen { Main, Settings, Stored, Detail, Confirm };
+enum class ConfirmKind { Release, Swap };
 Screen g_screenId = Screen::Main;
 int g_settingSel = 0;
+int g_storedSel = 0, g_detailSel = 0, g_confirmSel = 0;
+std::string g_curId;                    // the stored horse the Detail / Confirm screens are about
+ConfirmKind g_confirmKind = ConfirmKind::Release;
+StableOps::Outcome g_pendingStore;      // Store's second half runs one frame after its notice was drawn
+bool g_hasPendingStore = false;
+std::string g_afterStoreRetrieve;       // Swap: retrieve this record once the current horse is stored
 Config g_edit;  // working copy while the Settings screen is open
 
 bool g_open = false;
@@ -235,10 +246,15 @@ std::string itemLabel(int item) {
 
 void activate(int item) {
     switch (item) {
-        case StoreHorse:
-            if (Storage::full()) notice("Your stable is full (" + std::to_string(Storage::count()) + " of " + std::to_string(config().maxHorses) + ")");
-            else notice("Storing a horse comes in a later version");
+        case StoreHorse: {
+            StableOps::Outcome o = StableOps::store();
+            notice(o.message);  // "<name> stored", or why not. The horse leaves the world next frame (see step()).
+            if (o.ok) {
+                g_pendingStore = o;
+                g_hasPendingStore = true;
+            }
             break;
+        }
         case Settings:
             g_edit = config();
             g_profList = Storage::listProfiles();
@@ -250,8 +266,13 @@ void activate(int item) {
             HR_INFO("Menu: Settings opened");
             break;
         case StoredHorses:
-            notice(Storage::count() == 0 ? "No horses stored yet"
-                                         : std::to_string(Storage::count()) + " stored. Retrieving comes in a later version");
+            if (Storage::count() == 0) {
+                notice("No horses stored yet");
+            } else {
+                g_screenId = Screen::Stored;
+                g_storedSel = 0;
+                HR_INFO("Menu: Stored horses opened (%llu)", static_cast<unsigned long long>(Storage::count()));
+            }
             break;
         case Close:
             closeMenu("Close selected");
@@ -261,7 +282,7 @@ void activate(int item) {
 
 const char* itemDescription(int item) {
     switch (item) {
-        case StoreHorse: return "Store the horse you're riding.";
+        case StoreHorse: return "Store your horse (within 10 m).";
         case StoredHorses: return "See your stored horses.";
         case Settings: return "Change how Hitchrail works.";
         case Close: return "Close this menu.";
@@ -269,7 +290,7 @@ const char* itemDescription(int item) {
     return "";
 }
 
-bool itemEnabled(int item) { return item != StoreHorse; }  // storing arrives in M2 (greyed until then)
+bool itemEnabled(int) { return true; }
 
 bool g_usingPad = false;
 
@@ -344,6 +365,73 @@ void changeSetting(int s, int dir) {
     }
 }
 
+// ---- Stored horses, Detail, Confirm ---------------------------------------------------------------------
+
+constexpr int kDetailRows = 3;  // Retrieve, Release, Back
+
+// Start bringing a stored horse out and close the menu so the player sees it arrive.
+void beginRetrieve(const std::string& id) {
+    const storage::HorseRecord* r = Storage::find(id);
+    if (!r) {
+        notice("That horse is no longer in the stable");
+        return;
+    }
+    const std::string name = r->name;
+    std::string why;
+    if (!HorseRestore::start(*r, why)) {
+        notice(why);
+        return;
+    }
+    closeMenu("retrieve");
+    notice("Bringing out " + name + "...");
+}
+
+void openConfirm(ConfirmKind kind) {
+    g_confirmKind = kind;
+    g_confirmSel = 0;  // "No" first, so a stray Enter never deletes anything
+    g_screenId = Screen::Confirm;
+}
+
+void activateDetail(int row) {
+    switch (row) {
+        case 0:  // Retrieve
+            if (HorseRestore::busy()) notice("A horse is already being brought out");
+            else if (HorseSnapshot::horseIsOut()) openConfirm(ConfirmKind::Swap);  // the stable already has your horse out
+            else beginRetrieve(g_curId);
+            break;
+        case 1: openConfirm(ConfirmKind::Release); break;
+        default: g_screenId = Screen::Stored; break;
+    }
+}
+
+void activateConfirm(int row) {
+    const bool yes = row == 1;
+    if (!yes) {
+        g_screenId = Screen::Detail;
+        return;
+    }
+    if (g_confirmKind == ConfirmKind::Release) {
+        std::string msg;
+        StableOps::release(g_curId, msg);
+        notice(msg);
+        g_screenId = Storage::count() == 0 ? Screen::Main : Screen::Stored;
+        if (g_storedSel >= static_cast<int>(Storage::count())) g_storedSel = static_cast<int>(Storage::count()) - 1;
+        if (g_storedSel < 0) g_storedSel = 0;
+    } else {
+        // Swap: store the horse that is out, then (next frame, once it is gone) retrieve the chosen one.
+        StableOps::Outcome o = StableOps::store();
+        notice(o.message);
+        if (!o.ok) {
+            g_screenId = Screen::Detail;
+            return;
+        }
+        g_pendingStore = o;
+        g_hasPendingStore = true;
+        g_afterStoreRetrieve = g_curId;
+        closeMenu("swap");
+    }
+}
+
 void saveSettings() {
     const bool keyChanged = g_edit.menuKey != config().menuKey;
     // Decide the profile name first (no files touched yet).
@@ -402,23 +490,71 @@ void render(const std::vector<scene::Prim>& prims) {
     }
 }
 
+std::vector<scene::Hint> hintsBackSelect() {
+    return {{g_usingPad ? "B" : "Esc", "Back"}, {g_usingPad ? "A" : "Enter", "Select"}};
+}
+
 void drawMenu() {
     refreshScreen();
     dictsUpdate();
     g_usingPad = !PAD::IS_USING_KEYBOARD_AND_MOUSE(0);
     scene::Model m;
-    if (g_screenId == Screen::Settings) {
-        m.subtitle = "Settings";
-        for (int i = 0; i < SettingCount; ++i) m.rows.push_back({settingLabel(i), settingValue(i), true});
-        m.selected = g_settingSel;
-        m.description = settingDescription(g_settingSel);
-        m.hints = {{g_usingPad ? "B" : "Esc", "Cancel"}, {g_usingPad ? "A" : "Enter", "Save"}, {g_usingPad ? "D-pad" : "Left/Right", "Change"}};
-    } else {
-        m.subtitle = "Horses - " + config().profile;
-        for (int i = 0; i < ItemCount; ++i) m.rows.push_back({itemLabel(i), "", itemEnabled(i)});
-        m.selected = g_selected;
-        m.description = itemDescription(g_selected);
-        m.hints = {{g_usingPad ? "B" : "Esc", "Back"}, {g_usingPad ? "A" : "Enter", "Select"}};
+    const auto& horses = Storage::data().horses;
+    const storage::HorseRecord* cur = Storage::find(g_curId);
+    unsigned model = 0;
+    if (cur) horse::parseHash(cur->model, model);
+    switch (g_screenId) {
+        case Screen::Settings:
+            m.subtitle = "Settings";
+            for (int i = 0; i < SettingCount; ++i) m.rows.push_back({settingLabel(i), settingValue(i), true});
+            m.selected = g_settingSel;
+            m.description = settingDescription(g_settingSel);
+            m.hints = {{g_usingPad ? "B" : "Esc", "Cancel"}, {g_usingPad ? "A" : "Enter", "Save"}, {g_usingPad ? "D-pad" : "Left/Right", "Change"}};
+            break;
+        case Screen::Stored: {
+            const int n = static_cast<int>(horses.size());
+            m.subtitle = "Stored horses " + std::to_string(n == 0 ? 0 : g_storedSel + 1) + " of " + std::to_string(n);
+            const int first = scene::firstVisible(n, g_storedSel);
+            for (int i = first; i < n && i < first + scene::kMaxRows; ++i)
+                m.rows.push_back({horses[i].name, horse::dateOnly(horses[i].storedAt), true, false});
+            m.selected = g_storedSel - first;
+            if (g_storedSel < n) {
+                unsigned mh = 0;
+                horse::parseHash(horses[g_storedSel].model, mh);
+                m.description = horse::label(mh) + ", stored " + horse::dateOnly(horses[g_storedSel].storedAt);
+            }
+            m.hints = hintsBackSelect();
+            break;
+        }
+        case Screen::Detail:
+            m.subtitle = cur ? cur->name : "Stored horse";
+            m.rows = {{"Retrieve", "", true, false}, {"Release", "", true, false}, {"Back", "", true, false}};
+            m.selected = g_detailSel;
+            m.description = g_detailSel == 0 ? "Bring " + (cur ? cur->name : std::string("it")) + " out next to you."
+                          : g_detailSel == 1 ? "Delete this horse for good." : (cur ? horse::label(model) + ", stored " + horse::dateOnly(cur->storedAt) : std::string());
+            m.hints = hintsBackSelect();
+            break;
+        case Screen::Confirm:
+            if (g_confirmKind == ConfirmKind::Release) {
+                m.subtitle = "Release " + (cur ? cur->name : std::string("this horse")) + "?";
+                m.rows = {{"No, keep it", "", true, false}, {"Yes, release it", "", true, false}};
+                m.description = "Releasing deletes the horse for good.";
+            } else {
+                m.subtitle = "Swap horses?";
+                m.rows = {{"No, keep my horse", "", true, false}, {"Yes, swap", "", true, false}};
+                m.description = "Your horse is stored first, then " + (cur ? cur->name : std::string("the other horse")) + " comes out.";
+            }
+            m.selected = g_confirmSel;
+            m.hints = hintsBackSelect();
+            break;
+        default:
+            m.subtitle = "Horses - " + config().profile;
+            for (int i = 0; i < ItemCount; ++i) m.rows.push_back({itemLabel(i), "", itemEnabled(i)});
+            m.selected = g_selected;
+            m.description = itemDescription(g_selected);
+            m.hints = hintsBackSelect();
+            m.hints[0].label = "Close";
+            break;
     }
     render(scene::build(m, g_screen));
 }
@@ -445,6 +581,26 @@ void step() {
     const bool pressed = keyNow && !g_prevKey;
     g_prevKey = keyNow;
 
+    // A retrieval that is running, or that has just finished.
+    HorseRestore::tick();
+    bool retrieveOk = false;
+    std::string retrieveMsg;
+    if (HorseRestore::takeResult(retrieveOk, retrieveMsg)) notice(retrieveMsg);
+
+    // Store's second half: the record is written and "<name> stored" has been on screen for a frame, now the horse goes.
+    if (g_hasPendingStore) {
+        g_hasPendingStore = false;
+        const StableOps::Outcome done = StableOps::completeStore(g_pendingStore);
+        if (!done.ok) {
+            notice(done.message);
+            g_afterStoreRetrieve.clear();
+        } else if (!g_afterStoreRetrieve.empty()) {
+            const std::string id = g_afterStoreRetrieve;
+            g_afterStoreRetrieve.clear();
+            beginRetrieve(id);
+        }
+    }
+
     if (g_open) {
         const Context::State& ctx = Context::update(cfg.stableRadius);
         if (ctx.reason != Context::Reason::Ok) {
@@ -454,12 +610,21 @@ void step() {
             closeMenu("menu key");
         } else {
             PAD::DISABLE_ALL_CONTROL_ACTIONS(0);
-            const bool settings = g_screenId == Screen::Settings;
-            int& sel = settings ? g_settingSel : g_selected;
-            const int count = settings ? SettingCount : ItemCount;
-            if (PAD::IS_DISABLED_CONTROL_JUST_PRESSED(0, kDown)) sel = (sel + 1) % count;
-            if (PAD::IS_DISABLED_CONTROL_JUST_PRESSED(0, kUp)) sel = (sel + count - 1) % count;
-            if (settings) {
+            const Screen sc = g_screenId;
+            if (sc == Screen::Stored && Storage::count() == 0) g_screenId = Screen::Main;  // emptied while open
+            int* selp = &g_selected;
+            int count = ItemCount;
+            switch (g_screenId) {
+                case Screen::Settings: selp = &g_settingSel; count = SettingCount; break;
+                case Screen::Stored: selp = &g_storedSel; count = static_cast<int>(Storage::count()); break;
+                case Screen::Detail: selp = &g_detailSel; count = kDetailRows; break;
+                case Screen::Confirm: selp = &g_confirmSel; count = 2; break;
+                default: break;
+            }
+            int& sel = *selp;
+            if (count > 0 && PAD::IS_DISABLED_CONTROL_JUST_PRESSED(0, kDown)) sel = (sel + 1) % count;
+            if (count > 0 && PAD::IS_DISABLED_CONTROL_JUST_PRESSED(0, kUp)) sel = (sel + count - 1) % count;
+            if (g_screenId == Screen::Settings) {
                 if (PAD::IS_DISABLED_CONTROL_JUST_PRESSED(0, kLeft)) changeSetting(g_settingSel, -1);
                 if (PAD::IS_DISABLED_CONTROL_JUST_PRESSED(0, kRight)) changeSetting(g_settingSel, +1);
             }
@@ -467,15 +632,27 @@ void step() {
             const bool escPressed = escNow && !g_prevEsc;
             g_prevEsc = escNow;
             if (PAD::IS_DISABLED_CONTROL_JUST_PRESSED(0, kCancel) || PAD::IS_DISABLED_CONTROL_JUST_PRESSED(0, kPauseAlt) || escPressed) {
-                if (settings) {
-                    g_screenId = Screen::Main;
-                    HR_INFO("Settings cancelled, nothing saved");
-                } else {
-                    closeMenu("back");
+                switch (g_screenId) {
+                    case Screen::Settings: g_screenId = Screen::Main; HR_INFO("Settings cancelled, nothing saved"); break;
+                    case Screen::Stored: g_screenId = Screen::Main; break;
+                    case Screen::Detail: g_screenId = Screen::Stored; break;
+                    case Screen::Confirm: g_screenId = Screen::Detail; break;
+                    default: closeMenu("back"); break;
                 }
             } else if (PAD::IS_DISABLED_CONTROL_JUST_PRESSED(0, kAccept)) {
-                if (settings) saveSettings();
-                else activate(g_selected);  // Store is greyed but still explains itself
+                switch (g_screenId) {
+                    case Screen::Settings: saveSettings(); break;
+                    case Screen::Stored:
+                        if (g_storedSel < static_cast<int>(Storage::count())) {
+                            g_curId = Storage::data().horses[g_storedSel].id;
+                            g_detailSel = 0;
+                            g_screenId = Screen::Detail;
+                        }
+                        break;
+                    case Screen::Detail: activateDetail(g_detailSel); break;
+                    case Screen::Confirm: activateConfirm(g_confirmSel); break;
+                    default: activate(g_selected); break;
+                }
             }
         }
         if (g_open) drawMenu();
@@ -491,7 +668,7 @@ void step() {
             if (s.reason == Context::Reason::Ok) {
                 g_open = true;
                 g_screenId = Screen::Main;
-                g_selected = 1;  // Store is greyed for now, start on Stored horses
+                g_selected = 0;
                 g_prevEsc = true;
                 HR_INFO("Menu opened (%llu stored horse(s))", static_cast<unsigned long long>(Storage::count()));
                 UiPrompt::tick(false);

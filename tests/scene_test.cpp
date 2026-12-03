@@ -108,6 +108,30 @@ int main() {
     settings.description = "Start a fresh stable for a new playthrough.";
     settings.hints = {{"Esc", "Cancel"}, {"Enter", "Save"}, {"Left/Right", "Change"}};
 
+    // M2 screens: a full list page (long names, dates, no arrows), the detail screen and both confirmations.
+    scene::Model list;
+    list.subtitle = "Stored horses 100 of 100";
+    for (int i = 0; i < scene::kMaxRows; ++i) list.rows.push_back({"Tennessee Walker Chestnut Extra Long Name", "2026-12-03", true, false});
+    list.description = "Tennessee Walker Chestnut, stored 2026-12-03";
+    list.hints = {{"Esc", "Back"}, {"Enter", "Select"}};
+    scene::Model detail;
+    detail.subtitle = "Tennessee Walker Chestnut Extra Long Name";
+    detail.rows = {{"Retrieve", "", true, false}, {"Release", "", true, false}, {"Back", "", true, false}};
+    detail.description = "Bring Tennessee Walker Chestnut Extra Long Name out next to you.";
+    detail.hints = list.hints;
+    scene::Model confirm;
+    confirm.subtitle = "Release Tennessee Walker Chestnut Extra Long Name?";
+    confirm.rows = {{"No, keep it", "", true, false}, {"Yes, release it", "", true, false}};
+    confirm.description = "Your horse is stored first, then Tennessee Walker Chestnut Extra Long Name comes out.";
+    confirm.hints = list.hints;
+
+    // The visible window always contains the selection and never runs past the list.
+    for (int n = 0; n <= 100; ++n)
+        for (int sel = 0; sel < n; ++sel) {
+            const int first = scene::firstVisible(n, sel);
+            CHECK(first >= 0 && sel >= first && sel < first + scene::kMaxRows && (n <= scene::kMaxRows ? first == 0 : first + scene::kMaxRows <= n));
+        }
+
     for (const layout::Screen& s : {layout::Screen{1920, 1080}, layout::Screen{2560, 1440}, layout::Screen{3440, 1440}, layout::Screen{1280, 720}}) {
         for (int sel = 0; sel < 4; ++sel) {
             main.selected = sel;
@@ -116,6 +140,18 @@ int main() {
         for (int sel = 0; sel < 6; ++sel) {
             settings.selected = sel;
             checkScene(s, settings, "settings");
+        }
+        for (int sel = 0; sel < scene::kMaxRows; ++sel) {
+            list.selected = sel;
+            checkScene(s, list, "list");
+        }
+        for (int sel = 0; sel < 3; ++sel) {
+            detail.selected = sel;
+            checkScene(s, detail, "detail");
+        }
+        for (int sel = 0; sel < 2; ++sel) {
+            confirm.selected = sel;
+            checkScene(s, confirm, "confirm");
         }
         // Notice stays clear of the panel and the hints.
         for (const char* msg : {"Settings saved", "Not during a mission", "Go to a stable (nearest: Valentine, 143 m) and some more words here"}) {

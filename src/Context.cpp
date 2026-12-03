@@ -1,5 +1,6 @@
 #include "Context.h"
 
+#include "HorseInfo.h"
 #include "Log.h"
 #include "data/Stables.h"
 #include "natives/natives.h"
@@ -106,7 +107,10 @@ void dumpNearbyPeds(Ped player, const Vector3& pos) {
         const Vector3 c = ENTITY::GET_ENTITY_COORDS(p, true, false);
         const float dx = pos.x - c.x, dy = pos.y - c.y;
         const float d = std::sqrt(dx * dx + dy * dy);
-        if (d <= 60.0f) HR_DEBUG("context: ped model 0x%08X at %.1f m (%.2f, %.2f, %.2f)", ENTITY::GET_ENTITY_MODEL(p), d, c.x, c.y, c.z);
+        if (d > 60.0f) continue;
+        const Hash m = ENTITY::GET_ENTITY_MODEL(p);
+        const char* name = horse::pedModelName(m);
+        HR_DEBUG("context: ped model 0x%08X (%s) at %.1f m (%.2f, %.2f, %.2f)", m, name ? name : "unknown model", d, c.x, c.y, c.z);
     }
 }
 

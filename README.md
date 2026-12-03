@@ -2,7 +2,7 @@
 
 A virtual stable for **Red Dead Redemption 2 Story Mode**. Store the horse you are riding in a file, bring any stored horse back later at a stable. There is no cap on how many you keep, and the game's own four-slot stable is never touched.
 
-> **Status: 0.1.0-m1, pre-release.** The menu opens at a stable and the storage file works, but **storing and retrieving horses is not implemented yet** (planned for v0.1). See the [CHANGELOG](CHANGELOG.md) and the milestones in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+> **Status: 0.1.0, test build, not yet released.** Storing and retrieving is in but has only been written against the native DB, not played yet. **Back up your save files before you try it** (see below). See the [CHANGELOG](CHANGELOG.md) and the milestones in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Requirements
 
@@ -25,9 +25,20 @@ Delete `Hitchrail.asi`, `Hitchrail.ini`, `Hitchrail.log`, `Hitchrail.old.log` an
 
 Mods can get an account banned in RDR Online. **Delete `Hitchrail.asi` (and Script Hook RDR2) before you play Online.** Hitchrail is not built for, tested on or supported in Online or RedM.
 
-## Using it (current build)
+## Back up your saves first
 
-Walk up to a stable (on foot, not in a mission or cutscene, not wanted) and press `F7`, or use the **Hitchrail stable** prompt that appears near the stable. Arrow keys or D-pad to move, Enter or A to select, Esc, Backspace or B to go back. Away from a stable the key shows a short notice instead. "Store current horse" is greyed out and "Stored horses" only shows the count for now; they arrive in later versions.
+Hitchrail never edits your save file, but it deletes and spawns horses in the live game. This is version 0.1: **copy your save folder (`Documents\Rockstar Games\Red Dead Redemption 2\Profiles\...`) somewhere safe before you use it**, and use it on a backup save at first. If a horse comes back wrong, your stored record is kept (a failed retrieve never deletes it).
+
+## Using it
+
+Walk up to a stable (on foot, not in a mission or cutscene, not wanted) and press `F7`, or use the **Hitchrail stable** prompt that appears near the stable. Arrow keys or D-pad to move, Enter or A to select, Esc, Backspace or B to go back. Away from a stable the key shows a short notice instead.
+
+- **Store current horse:** stand within 10 m of your own horse (the one you ride or whistle for; a stolen or borrowed horse is refused). The horse is written to the stable file first, "<name> stored" appears, and only then does the horse leave the world. If anything fails you keep the horse and see why. The stable holds up to **Max stored horses** (Settings, default 50); when it is full, storing shows a notice.
+- **Stored horses:** your horses with the stored date. Pick one, then **Retrieve** or **Release**.
+- **Retrieve:** the horse appears a few metres in front of you and becomes your own horse (whistle works). If your current horse is already out, you are asked to swap: it is stored first, then the other comes out. If it cannot be spawned or claimed, the record stays.
+- **Release:** asks you to confirm, then deletes the record for good.
+
+What is kept: the model (breed), its outfit and every component the game reports (saddle, blanket, mane, tail, bedroll, ...), and gender. **Not kept yet:** the name you gave the horse (no way to read it was found, so the breed name is used), bonding level, stats, cores, saddlebag contents. Those are planned for later versions.
 
 ## Settings
 

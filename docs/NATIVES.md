@@ -140,3 +140,28 @@ Text is plain by default: `FontTitle`, `FontHeader` and `FontBody` in `Hitchrail
 ### GET_MISSION_FLAG
 
 The DB has no description for `GET_MISSION_FLAG` / `SET_MISSION_FLAG`. In the M1 test the flag went false -> true in free roam near Valentine's stable, so it is not a reliable "on a mission" signal. It is now debounced (must stay true 5 s); raw changes are logged at Info with the player position. Not resolved: collect more logs. The 5 s debounce only filters short blips; if the flag stays true in free roam the menu is still refused as "Not during a mission".
+
+## M2: store and retrieve (all UNTESTED in game)
+
+None of these has been run in the game yet; every call and its result is logged at Debug (`snapshot:`, `remove:` and `retrieve:` lines), the full record at Info. The pinned native DB (commit e8558ab) is the only source for names and signatures.
+
+| Native | Used for |
+| --- | --- |
+| `PLAYER::_GET_SADDLE_HORSE_FOR_PLAYER`, `GET_MOUNT_OWNED_BY_PLAYER`, `_GET_ACTIVE_HORSE_FOR_PLAYER`, `_GET_TEMP_PLAYER_HORSE`, `_GET_PLAYER_OWNER_OF_MOUNT` | find the player's own horse and refuse a borrowed or unowned one (all five are logged) |
+| `ENTITY::DOES_ENTITY_EXIST`, `IS_ENTITY_DEAD`, `GET_ENTITY_MODEL`, `GET_ENTITY_COORDS`, `GET_ENTITY_HEADING`, `SET_ENTITY_AS_MISSION_ENTITY` | checks, 10 m distance, keeping a spawned horse from despawning |
+| `PED::_IS_THIS_MODEL_A_HORSE` | refuse anything that is not a horse |
+| `PED::_GET_PED_META_OUTFIT_HASH` / `_EQUIP_META_PED_OUTFIT` | the horse's outfit (coat/look preset), stored in the record's `stats.outfit` |
+| `PED::_GET_NUM_COMPONENTS_IN_PED`, `_GET_SHOP_ITEM_COMPONENT_AT_INDEX`, `_GET_CATEGORY_OF_COMPONENT_AT_INDEX` | read every component (saddle, blanket, mane, tail, ...) |
+| `PED::_APPLY_SHOP_ITEM_TO_PED`, `_UPDATE_PED_VARIATION`, `_SET_RANDOM_OUTFIT_VARIATION` | dress the spawned horse (a ped from `CREATE_PED` stays invisible until it has an outfit) |
+| `PED::IS_PED_MALE` | gender (log and store only; no native sets it) |
+| `ATTRIBUTE::GET_ATTRIBUTE_RANK` / `GET_ATTRIBUTE_POINTS` (indices 0-9) | exploratory log lines looking for the bonding level (log only, restore is M4) |
+| `STREAMING::REQUEST_MODEL`, `HAS_MODEL_LOADED`, `SET_MODEL_AS_NO_LONGER_NEEDED` | stream the model in |
+| `PED::CREATE_PED`, `DELETE_PED`, `ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS`, `MISC::GET_GROUND_Z_FOR_3D_COORD` | spawn 4 m in front of the player, remove a stored horse |
+| `PLAYER::_SET_PED_AS_SADDLE_HORSE_FOR_PLAYER`, `_SET_PLAYER_OWNS_MOUNT`, `_SET_PLAYER_MOUNT_STATE_ACTIVE`, `PED::SET_PED_OWNS_ANIMAL` | make the horse the player's own (whistle), then read it back to check |
+
+### Gaps in the native DB
+
+- **Horse name:** no native reads the name a player gave a horse (`SET_PED_NAME_DEBUG` only writes, and only in debug builds). A record's `name` is the breed label ("Arabian White"), with `stats.nameSource` = `model`.
+- **Gender:** `IS_PED_MALE` reads it; nothing sets it, so a horse comes back with whatever its model spawns as.
+- **Bonding level:** only setters exist (`_SET_MOUNT_BONDING_LEVEL`, `COMPENDIUM_HORSE_BONDING`); the attribute probe lines in the log are guesses at where it lives.
+- **Coat / tints:** only the outfit hash and the shop-item components are captured.

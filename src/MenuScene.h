@@ -39,8 +39,9 @@ struct Prim {
 };
 
 struct Row {
-    std::string label, value;
+    std::string label, value;   // value (if any) is drawn right-aligned
     bool enabled = true;
+    bool arrows = true;         // selected value rows get the left/right arrows; lists turn them off
 };
 struct Hint {
     std::string key, label;
@@ -52,6 +53,17 @@ struct Model {
     std::string description;
     std::vector<Hint> hints;                       // the first is drawn lowest
 };
+
+constexpr int kMaxRows = 10;  // rows that fit between the header and the divider (220 + 10 * 60 = 820 < 930)
+
+// First visible row of a list of `count` rows so that `selected` is on screen (kept in the middle where it can be).
+inline int firstVisible(int count, int selected) {
+    if (count <= kMaxRows) return 0;
+    int first = selected - kMaxRows / 2;
+    if (first < 0) first = 0;
+    if (first > count - kMaxRows) first = count - kMaxRows;
+    return first;
+}
 
 namespace detail {
 inline void rect(std::vector<Prim>& v, float l, float t, float w, float h, int r, int g, int b, int a) {
@@ -110,13 +122,14 @@ inline std::vector<Prim> build(const Model& m, const layout::Screen& screen) {
         } else {
             // Value right-aligned with room for the selection arrows (game sprites, not '<' '>' characters).
             const float arrow = 26, arrowGap = 8;
-            const float vRight = kColL + kColW - kRowPad - (sel ? arrow + arrowGap : 0);
+            const bool arr = sel && row.arrows;
+            const float vRight = kColL + kColW - kRowPad - (arr ? arrow + arrowGap : 0);
             const float vw = text(v, row.value, vRight, t + 12, 0.42f, inner * 0.50f, 2, Role::Body, c);
-            if (sel) {
+            if (arr) {
                 sprite(v, "generic_textures", "selection_arrow_right", kColL + kColW - kRowPad - arrow, t + (kRowH - 26) / 2, arrow, 26, 255, 255, 255, 255, 0, 0, 0, 0);
                 sprite(v, "generic_textures", "selection_arrow_left", vRight - vw - arrowGap - arrow, t + (kRowH - 26) / 2, arrow, 26, 255, 255, 255, 255, 0, 0, 0, 0);
             }
-            text(v, row.label, kColL + kRowPad, t + 12, 0.42f, inner - vw - 16 - (sel ? 2 * (arrow + arrowGap) : 0), 0, Role::Body, c);
+            text(v, row.label, kColL + kRowPad, t + 12, 0.42f, inner - vw - 16 - (arr ? 2 * (arrow + arrowGap) : 0), 0, Role::Body, c);
         }
     }
 
