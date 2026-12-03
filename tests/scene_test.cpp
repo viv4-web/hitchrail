@@ -1,6 +1,7 @@
 // Host-side test: the menu scene never overflows and never contains markup by default. Build and run:
 //   g++ -std=c++20 -Isrc tests/scene_test.cpp -o /tmp/scene_test && /tmp/scene_test
 
+#include "Config.h"
 #include "MenuScene.h"
 #include "TextMarkup.h"
 
@@ -125,6 +126,12 @@ int main() {
             }
         }
     }
+
+    // Defaults: no font faces configured, so nothing is ever sent as markup.
+    const hr::Config defaults;
+    CHECK(defaults.fontTitle.empty() && defaults.fontHeader.empty() && defaults.fontBody.empty());
+    CHECK(!defaults.plainMenu);  // plain text comes from the empty faces, not from a switch
+    CHECK(markup::apply("HITCHRAIL", defaults.fontTitle, defaults.plainMenu) == "HITCHRAIL");
 
     // Markup: the default sends plain text only; tags only for an explicit face.
     CHECK(markup::apply("HITCHRAIL", "", false) == "HITCHRAIL");
