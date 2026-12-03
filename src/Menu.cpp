@@ -3,6 +3,8 @@
 #include "Config.h"
 #include "Context.h"
 #include "Layout.h"
+#include "MenuScene.h"
+#include "TextMarkup.h"
 #include "Limits.h"
 #include "Profile.h"
 #include "Log.h"
@@ -15,6 +17,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -177,12 +180,9 @@ bool spritePx(DictId id, const char* tex, float l, float t, float w, float h, in
     return true;
 }
 
-// Game font tags: <FONT FACE='$title1'>text</FONT>. The names are configurable (hidden INI keys) because they
-// are not verified in game yet; an empty name means the game's default font.
-std::string fonted(const std::string& text, const std::string& face) {
-    if (config().plainMenu || face.empty()) return text;
-    return "<FONT FACE='" + face + "'>" + text + "</FONT>";
-}
+// Text sent to the game is plain by default (no markup); font tags only when a non-empty Font* face is set in
+// the INI (unverified experiment, see TextMarkup.h and docs/NATIVES.md).
+std::string fonted(const std::string& text, const std::string& face) { return markup::apply(text, face, config().plainMenu); }
 
 // Text goes through the path the game's own scripts use, which parses RDR2 text markup (font tags):
 //   SET_TEXT_SCALE, _SET_TEXT_COLOR, VAR_STRING(10, "LITERAL_STRING", text), _DISPLAY_TEXT(text, x, y).
@@ -199,19 +199,6 @@ void drawText(const std::string& text, float xPx, float yPx, float scale, int r,
     setTextScale(scale);
     HUD::_SET_TEXT_COLOR(r, g, b, a);
     HUD::_DISPLAY_TEXT(varString(fonted(text, face)), layout::fx(g_screen, xPx), layout::fy(yPx));
-}
-
-// Draw `text` at `desired` scale, shrunk (and as a last resort cut) so it fits `maxWidthPx`.
-void drawFit(const std::string& text, float xPx, float yPx, float desired, float maxWidthPx, int r, int g, int b, int a, const std::string& face) {
-    const float scale = layout::fitScale(text.c_str(), desired, maxWidthPx);
-    drawText(layout::fitText(text, scale, maxWidthPx), xPx, yPx, scale, r, g, b, a, face);
-}
-
-// There is no text-measuring native; centring and right-alignment use layout::estimateTextWidthPx.
-void drawTextCentered(const std::string& text, float centerPx, float yPx, float desired, float maxWidthPx, int r, int g, int b, int a, const std::string& face) {
-    const float scale = layout::fitScale(text.c_str(), desired, maxWidthPx);
-    const std::string t = layout::fitText(text, scale, maxWidthPx);
-    drawText(t, centerPx - layout::estimateTextWidthPx(t.c_str(), scale) / 2, yPx, scale, r, g, b, a, face);
 }
 
 bool gameHasFocus() {
@@ -285,79 +272,6 @@ const char* itemDescription(int item) {
 bool itemEnabled(int item) { return item != StoreHorse; }  // storing arrives in M2 (greyed until then)
 
 bool g_usingPad = false;
-
-struct Hint {
-    std::string key, label;
-};
-
-// Bottom-right hints: one per line, right-aligned, stacked upwards from the bottom edge, so they can never
-// overlap however wide the text really is. The first hint is the lowest.
-void drawHints(const std::vector<Hint>& hints) {
-    const float right = g_screen.designWidth() - 60;
-    float top = 1010;
-    for (const Hint& h : hints) {
-        const float scale = 0.40f;
-        const std::string text = h.label + "  [" + h.key + "]";
-        const float w = layout::estimateTextWidthPx(text.c_str(), scale) + 36;
-        const float l = right - w;
-        if (!spritePx(Generic, "selection_box_bg_1d", l, top, w, 44, 10, 10, 10, 200)) rectPx(l, top, w, 44, 0, 0, 0, 190);
-        drawText(text, l + 18, top + 9, scale, 255, 255, 255, 255, config().fontBody);
-        top -= 52;
-    }
-}
-
-constexpr float kColL = 64, kColW = 432;
-
-// Panel (full height, semi-transparent black), header frame, title and subtitle.
-void drawPanel(const char* subtitle) {
-    refreshScreen();
-    dictsUpdate();
-    g_usingPad = !PAD::IS_USING_KEYBOARD_AND_MOUSE(0);
-    const Config& cfg = config();
-    rectPx(40, 0, 480, 1080, 0, 0, 0, 190);
-    const float headT = 90;
-    if (!spritePx(Generic, "menu_header_1a", kColL, headT, kColW, 108, 255, 255, 255, 255)) {
-        rectPx(kColL, headT, kColW, 108, 20, 20, 20, 200);
-        rectPx(kColL + 6, headT + 6, kColW - 12, 2, 255, 255, 255, 255);
-        rectPx(kColL + 6, headT + 100, kColW - 12, 2, 255, 255, 255, 255);
-    }
-    const float center = kColL + kColW / 2;
-    drawTextCentered("HITCHRAIL", center, headT + 12, 0.62f, kColW - 72, 255, 255, 255, 255, cfg.fontTitle);
-    drawTextCentered(subtitle, center, headT + 68, 0.36f, kColW - 72, 255, 255, 255, 255, cfg.fontHeader);
-}
-
-// One list row; `value` (if any) is drawn at the right edge.
-void drawRow(int i, const std::string& label, const std::string& value, bool sel, bool on) {
-    const Config& cfg = config();
-    const float rowH = 52, gap = 8, t = 220 + (rowH + gap) * i;
-    if (!spritePx(Generic, "selection_box_bg_1d", kColL, t, kColW, rowH, 12, 12, 12, 215)) rectPx(kColL, t, kColW, rowH, 25, 25, 25, 215);
-    if (sel) {  // red outline box
-        rectPx(kColL, t, kColW, 3, 200, 30, 30, 255);
-        rectPx(kColL, t + rowH - 3, kColW, 3, 200, 30, 30, 255);
-        rectPx(kColL, t, 3, rowH, 200, 30, 30, 255);
-        rectPx(kColL + kColW - 3, t, 3, rowH, 200, 30, 30, 255);
-    }
-    const int c = on ? 255 : 120;
-    const float scale = 0.42f, pad = 20;
-    if (value.empty()) {
-        drawFit(label, kColL + pad, t + 12, scale, kColW - 2 * pad, c, c, c, on ? 255 : 200, cfg.fontBody);
-    } else {
-        // Label on the left, value on the right; each gets its share of the row.
-        const std::string v = sel ? "<  " + value + "  >" : value;
-        const float vScale = layout::fitScale(v.c_str(), scale, (kColW - 2 * pad) * 0.55f);
-        const std::string vt = layout::fitText(v, vScale, (kColW - 2 * pad) * 0.55f);
-        const float vw = layout::estimateTextWidthPx(vt.c_str(), vScale);
-        drawFit(label, kColL + pad, t + 12, scale, kColW - 2 * pad - vw - 16, c, c, c, on ? 255 : 200, cfg.fontBody);
-        drawText(vt, kColL + kColW - pad - vw, t + 12, vScale, c, c, c, 255, cfg.fontBody);
-    }
-}
-
-// Thin white divider, then the one-line description of the selected row.
-void drawFooter(const char* description) {
-    const float divT = 930;
-    if (!spritePx(MenuTex, "divider_line", kColL, divT, kColW, 4, 255, 255, 255, 255)) rectPx(kColL, divT, kColW, 2, 255, 255, 255, 255);
-    drawFit(description, kColL + 4, divT + 16, 0.38f, kColW - 8, 255, 255, 255, 255, config().fontBody);
-}
 
 const char* kLevelNames[] = {"Error", "Warn", "Info", "Debug"};
 
@@ -465,30 +379,54 @@ void saveSettings() {
     g_screenId = Screen::Main;
 }
 
-void drawMenu() {
-    if (g_screenId == Screen::Settings) {
-        drawPanel("Settings");
-        for (int i = 0; i < SettingCount; ++i) drawRow(i, settingLabel(i), settingValue(i), i == g_settingSel, true);
-        drawFooter(settingDescription(g_settingSel));
-        drawHints({{g_usingPad ? "B" : "Esc", "Cancel"}, {g_usingPad ? "A" : "Enter", "Save"}, {g_usingPad ? "D-pad" : "Left/Right", "Change"}});
-        return;
+// Turn scene primitives into natives.
+void render(const std::vector<scene::Prim>& prims) {
+    const Config& cfg = config();
+    for (const scene::Prim& p : prims) {
+        switch (p.kind) {
+            case scene::Kind::Rect:
+                rectPx(p.l, p.t, p.w, p.h, p.r, p.g, p.b, p.a);
+                break;
+            case scene::Kind::Sprite: {
+                const DictId id = std::strcmp(p.dict, "menu_textures") == 0 ? MenuTex : Generic;
+                if (!spritePx(id, p.tex, p.l, p.t, p.w, p.h, p.r, p.g, p.b, p.a) && p.fa > 0) rectPx(p.l, p.t, p.w, p.h, p.fr, p.fg, p.fb, p.fa);
+                break;
+            }
+            case scene::Kind::Text: {
+                const std::string& face = p.role == scene::Role::Title ? cfg.fontTitle : p.role == scene::Role::Header ? cfg.fontHeader
+                                        : p.role == scene::Role::Body ? cfg.fontBody : std::string();
+                drawText(p.text, p.l, p.t, p.scale, p.r, p.g, p.b, p.a, face);
+                break;
+            }
+        }
     }
-    drawPanel(("Horses - " + config().profile).c_str());
-    for (int i = 0; i < ItemCount; ++i) drawRow(i, itemLabel(i), "", i == g_selected, itemEnabled(i));
-    drawFooter(itemDescription(g_selected));
-    drawHints({{g_usingPad ? "B" : "Esc", "Back"}, {g_usingPad ? "A" : "Enter", "Select"}});
+}
+
+void drawMenu() {
+    refreshScreen();
+    dictsUpdate();
+    g_usingPad = !PAD::IS_USING_KEYBOARD_AND_MOUSE(0);
+    scene::Model m;
+    if (g_screenId == Screen::Settings) {
+        m.subtitle = "Settings";
+        for (int i = 0; i < SettingCount; ++i) m.rows.push_back({settingLabel(i), settingValue(i), true});
+        m.selected = g_settingSel;
+        m.description = settingDescription(g_settingSel);
+        m.hints = {{g_usingPad ? "B" : "Esc", "Cancel"}, {g_usingPad ? "A" : "Enter", "Save"}, {g_usingPad ? "D-pad" : "Left/Right", "Change"}};
+    } else {
+        m.subtitle = "Horses - " + config().profile;
+        for (int i = 0; i < ItemCount; ++i) m.rows.push_back({itemLabel(i), "", itemEnabled(i)});
+        m.selected = g_selected;
+        m.description = itemDescription(g_selected);
+        m.hints = {{g_usingPad ? "B" : "Esc", "Back"}, {g_usingPad ? "A" : "Enter", "Select"}};
+    }
+    render(scene::build(m, g_screen));
 }
 
 void drawNotice() {
     if (GetTickCount64() >= g_noticeUntil) return;
     refreshScreen();
-    const float maxW = std::min(g_screen.designWidth() - 700.0f, 900.0f);  // clear of the left panel and the hints
-    const float scale = layout::fitScale(g_notice.c_str(), 0.42f, maxW - 48);
-    const std::string text = layout::fitText(g_notice, scale, maxW - 48);
-    const float w = layout::estimateTextWidthPx(text.c_str(), scale) + 48;
-    const float l = (g_screen.designWidth() - w) / 2;
-    rectPx(l, 930, w, 52, 0, 0, 0, 190);
-    drawText(text, l + 24, 942, scale, 255, 255, 255, 255, config().fontBody);
+    render(scene::buildNotice(g_notice, g_screen));
 }
 
 std::string refusal(const Context::State& s) {

@@ -17,9 +17,9 @@ struct Config {
     bool showPrompt = true;                  // the "Hitchrail stable" prompt
     bool writeTestRecord = false;            // hidden debug flag, see docs/ARCHITECTURE.md
     bool plainMenu = false;                  // hidden: no game textures and no font tags, plain rectangles
-    std::string fontTitle = "$title1";       // hidden: game font tags; empty = the game's default font
-    std::string fontHeader = "$title2";
-    std::string fontBody = "$body";
+    std::string fontTitle;                   // hidden, opt-in experiment (unverified): game font tag name; empty = plain default font, no markup
+    std::string fontHeader;
+    std::string fontBody;
     log::Level logLevel = log::Level::Info;  // applies once the log is open
     std::vector<std::string> warnings;       // bad values; the caller logs them once the log is open
 };

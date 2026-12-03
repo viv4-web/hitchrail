@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 project(Hitchrail VERSION 0.1.0 LANGUAGES CXX)
 
 # Pre-release label shown in the log and the zip name. Empty it for a final release.
-set(HITCHRAIL_VERSION_SUFFIX "-m1.3" CACHE STRING "Version suffix, e.g. -m1")
+set(HITCHRAIL_VERSION_SUFFIX "-m1.4" CACHE STRING "Version suffix, e.g. -m1")
 set(HITCHRAIL_VERSION_FULL "${PROJECT_VERSION}${HITCHRAIL_VERSION_SUFFIX}")
 
 set(CMAKE_CXX_STANDARD 20)

@@ -28,6 +28,7 @@ struct Flags {
     char source[16] = "";
 };
 
+bool g_logPeds = false;  // set once per stable approach: list the nearby ped models at Debug level
 State g_state;
 Flags g_flags;
 bool g_haveFlags = false;
@@ -43,9 +44,11 @@ void logChanges(const Flags& f, const State& s) {
     diff("mission", g_flags.mission, f.mission);
     diff("wanted", g_flags.wanted, f.wanted);
     diff("onFoot", g_flags.onFoot, f.onFoot);
-    if ((!g_haveFlags || !g_flags.nearStable) && f.nearStable)  // once per approach
+    if ((!g_haveFlags || !g_flags.nearStable) && f.nearStable) {  // once per approach
+        g_logPeds = true;
         HR_INFO("Stable approach: %s, position source '%s' at (%.2f, %.2f, %.2f); player (%.2f, %.2f, %.2f), %.1f m",
                 s.nearestStable, s.source, s.stableX, s.stableY, s.stableZ, s.x, s.y, s.z, s.nearestDistance);
+    }
     if (g_haveFlags && g_flags.nearStable != f.nearStable)
         HR_DEBUG("context: nearStable %s -> %s; player (%.2f, %.2f, %.2f), %s '%s' at (%.2f, %.2f, %.2f), %.1f m",
                  g_flags.nearStable ? "true" : "false", f.nearStable ? "true" : "false", s.x, s.y, s.z, s.source, s.nearestStable,
@@ -69,15 +72,20 @@ bool findStablehand(Ped player, const Vector3& pos, float* ox, float* oy, float*
     alignas(8) std::int64_t buf[kMax + 1] = {};
     buf[0] = kMax;
     const int n = PED::GET_PED_NEARBY_PEDS(player, reinterpret_cast<Any*>(buf), -1, 0);
+    const bool logPeds = g_logPeds;
+    g_logPeds = false;
+    if (logPeds) HR_DEBUG("context: GET_PED_NEARBY_PEDS returned %d; models of peds within 40 m follow (to find the stable-hand model)", n);
     float bestD = 40.0f;
     bool found = false;
     for (int i = 0; i < n && i < kMax; ++i) {
         const Ped p = static_cast<Ped>(buf[i + 1]);
         if (p == 0 || p == player || !ENTITY::DOES_ENTITY_EXIST(p)) continue;
-        if (ENTITY::GET_ENTITY_MODEL(p) != data::kStablehandModel) continue;
+        const Hash model = ENTITY::GET_ENTITY_MODEL(p);
         const Vector3 c = ENTITY::GET_ENTITY_COORDS(p, true, false);
         const float dx = pos.x - c.x, dy = pos.y - c.y;
         const float d = std::sqrt(dx * dx + dy * dy);
+        if (logPeds && d <= 40.0f) HR_DEBUG("context: ped model 0x%08X at %.1f m (%.2f, %.2f, %.2f)", model, d, c.x, c.y, c.z);
+        if (model != data::kStablehandModel) continue;
         if (d < bestD) {
             bestD = d;
             *ox = c.x; *oy = c.y; *oz = c.z;
@@ -140,7 +148,7 @@ State evaluate(float stableRadius) {
     s.source = "table";
     // Near a known stable (150 m): look for the stable-hand ped itself and measure to it when found.
     if (best >= 0.0f && best <= 150.0f) {
-        float px, py, pz;
+        float px = 0, py = 0, pz = 0;
         if (findStablehand(ped, pos, &px, &py, &pz)) {
             const float dx = pos.x - px, dy = pos.y - py;
             s.source = "stablehand";
