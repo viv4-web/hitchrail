@@ -27,11 +27,23 @@ Mods can get an account banned in RDR Online. **Delete `Hitchrail.asi` (and Scri
 
 ## Using it (current build)
 
-Walk up to a stable (on foot, not in a mission or cutscene, not wanted) and press `F6`. Arrow keys or D-pad to move, Enter or A to select, Backspace or B to close. Away from a stable the key shows a short notice instead. The menu items are placeholders for now.
+Walk up to a stable (on foot, not in a mission or cutscene, not wanted) and press `F7`, or use the **Hitchrail stable** prompt that appears near the stable. Arrow keys or D-pad to move, Enter or A to select, Esc, Backspace or B to go back. Away from a stable the key shows a short notice instead. "Store current horse" is greyed out and "Stored horses" only shows the count for now; they arrive in later versions.
 
 ## Settings
 
-`Hitchrail.ini` is created on first start. `MenuKey` (default `F6`), `StableRadius` (metres, default `15`) and `LogLevel` (`Error`, `Warn`, `Info`, `Debug`).
+You can change everything in the game: stable menu > **Settings**. Left/Right (or D-pad) changes a value, Enter saves, Esc/B cancels. Changes apply at once and are written to `Hitchrail.ini`, which keeps your comments.
+
+`Hitchrail.ini` is created on first start; you can also edit it by hand. Values outside the limits are moved to the nearest allowed value and a warning goes to `Hitchrail.log`.
+
+| Key | Allowed | Default |
+| --- | --- | --- |
+| `MenuKey` | `F7`, `F8`, `F9`, `F10`, `F11` (F6 is the game's photo mode) | `F7` |
+| `StableRadius` | 5 to 50 metres, steps of 5 | `30` |
+| `MaxStoredHorses` | 10 to 100, steps of 10; Store is refused when full | `50` |
+| `ShowPrompt` | `1` shows the "Hitchrail stable" prompt, `0` hides it | `1` |
+| `LogLevel` | `Error`, `Warn`, `Info`, `Debug` | `Info` |
+
+The limits live in `src/Limits.h`; forks may change them.
 
 ## Report bugs
 

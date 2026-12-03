@@ -1,5 +1,6 @@
 #include "Storage.h"
 
+#include "Config.h"
 #include "Log.h"
 #include "SaveScope.h"
 
@@ -165,6 +166,8 @@ LoadResult load() {
 
 size_t count() { return g_data.horses.size(); }
 
+bool full() { return g_data.horses.size() >= static_cast<size_t>(config().maxHorses); }
+
 const storage::Data& data() { return g_data; }
 
 bool upsert(const storage::HorseRecord& record) {
@@ -175,7 +178,14 @@ bool upsert(const storage::HorseRecord& record) {
             h = record;
             replaced = true;
         }
-    if (!replaced) next.horses.push_back(record);
+    if (!replaced) {
+        if (full()) {
+            HR_WARN("Storage: refused to add '%s', the stable is full (%llu of %d)", record.id.c_str(),
+                    static_cast<unsigned long long>(g_data.horses.size()), config().maxHorses);
+            return false;
+        }
+        next.horses.push_back(record);
+    }
     if (!save(next)) return false;
     g_data = std::move(next);
     HR_INFO("Storage: %s record '%s'; %llu stored horse(s) now", replaced ? "replaced" : "added", record.id.c_str(),

@@ -7,6 +7,7 @@
 #include <windows.h>
 
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 
@@ -24,6 +25,7 @@ struct Flags {
     bool onFoot = true;
     bool nearStable = false;
     char nearest[32] = "";
+    char source[16] = "";
 };
 
 State g_state;
@@ -41,11 +43,61 @@ void logChanges(const Flags& f, const State& s) {
     diff("mission", g_flags.mission, f.mission);
     diff("wanted", g_flags.wanted, f.wanted);
     diff("onFoot", g_flags.onFoot, f.onFoot);
-    diff("nearStable", g_flags.nearStable, f.nearStable);
+    if (g_haveFlags && g_flags.nearStable != f.nearStable)
+        HR_DEBUG("context: nearStable %s -> %s; player (%.2f, %.2f, %.2f), %s '%s' at (%.2f, %.2f, %.2f), %.1f m",
+                 g_flags.nearStable ? "true" : "false", f.nearStable ? "true" : "false", s.x, s.y, s.z, s.source, s.nearestStable,
+                 s.stableX, s.stableY, s.stableZ, s.nearestDistance);
+    else if (!g_haveFlags)
+        HR_DEBUG("context: nearStable %s (first reading)", f.nearStable ? "true" : "false");
+    if (!g_haveFlags || std::strcmp(g_flags.source, f.source) != 0)
+        HR_DEBUG("context: stable position source is '%s' for %s: (%.2f, %.2f, %.2f); player (%.2f, %.2f, %.2f), %.1f m",
+                f.source, f.nearest, s.stableX, s.stableY, s.stableZ, s.x, s.y, s.z, s.nearestDistance);
     if (!g_haveFlags || std::strcmp(g_flags.nearest, f.nearest) != 0)
         HR_DEBUG("context: nearest stable '%s' (%.0f m)", f.nearest, s.nearestDistance);
     g_flags = f;
     g_haveFlags = true;
+}
+
+// Look for the stable-hand ped within 40 m of the player. GET_PED_NEARBY_PEDS takes an array whose first slot
+// is its capacity and fills the following slots with ped handles (8-byte script slots). Not yet verified in
+// game: if it finds nothing the table is used, and the log says "table".
+bool findStablehand(Ped player, const Vector3& pos, float* ox, float* oy, float* oz) {
+    constexpr int kMax = 32;
+    alignas(8) std::int64_t buf[kMax + 1] = {};
+    buf[0] = kMax;
+    const int n = PED::GET_PED_NEARBY_PEDS(player, reinterpret_cast<Any*>(buf), -1, 0);
+    float bestD = 40.0f;
+    bool found = false;
+    for (int i = 0; i < n && i < kMax; ++i) {
+        const Ped p = static_cast<Ped>(buf[i + 1]);
+        if (p == 0 || p == player || !ENTITY::DOES_ENTITY_EXIST(p)) continue;
+        if (ENTITY::GET_ENTITY_MODEL(p) != data::kStablehandModel) continue;
+        const Vector3 c = ENTITY::GET_ENTITY_COORDS(p, true, false);
+        const float dx = pos.x - c.x, dy = pos.y - c.y;
+        const float d = std::sqrt(dx * dx + dy * dy);
+        if (d < bestD) {
+            bestD = d;
+            *ox = c.x; *oy = c.y; *oz = c.z;
+            found = true;
+        }
+    }
+    return found;
+}
+
+// GET_MISSION_FLAG went false -> true at 21:24:57 in the M1 test while the player was in free roam near the
+// stable, so a single reading proves nothing. The flag only counts once it has been true for 5 s in a row.
+// Every change of the raw flag is logged at Info with the position, so the cause can be found from logs.
+bool debouncedMission(bool raw) {
+    static bool prevRaw = false;
+    static ULONGLONG since = 0;
+    const ULONGLONG now = GetTickCount64();
+    if (raw != prevRaw) {
+        prevRaw = raw;
+        since = now;
+        const Vector3 p = ENTITY::GET_ENTITY_COORDS(PLAYER::PLAYER_PED_ID(), true, false);
+        HR_INFO("context: raw GET_MISSION_FLAG %s at player (%.2f, %.2f, %.2f)", raw ? "false -> true" : "true -> false", p.x, p.y, p.z);
+    }
+    return raw && now - since >= 5000;
 }
 
 }  // namespace
@@ -71,6 +123,7 @@ State evaluate(float stableRadius) {
     s.z = pos.z;
 
     float best = -1.0f;
+    float bx = 0, by = 0, bz = 0;
     for (const data::StableSite& site : data::kStables) {
         // Horizontal distance only: the stable-hand sits on a slope or a porch, and height says little.
         const float dx = pos.x - site.x, dy = pos.y - site.y;
@@ -78,11 +131,26 @@ State evaluate(float stableRadius) {
         if (best < 0.0f || d < best) {
             best = d;
             s.nearestStable = site.name;
+            bx = site.x; by = site.y; bz = site.z;
         }
     }
+    s.source = "table";
+    // Near a known stable (150 m): look for the stable-hand ped itself and measure to it when found.
+    if (best >= 0.0f && best <= 150.0f) {
+        float px, py, pz;
+        if (findStablehand(ped, pos, &px, &py, &pz)) {
+            const float dx = pos.x - px, dy = pos.y - py;
+            s.source = "stablehand";
+            bx = px; by = py; bz = pz;
+            best = std::sqrt(dx * dx + dy * dy);
+        }
+    }
+    s.stableX = bx; s.stableY = by; s.stableZ = bz;
     s.nearestDistance = best;
     f.nearStable = best >= 0.0f && best <= stableRadius;
     std::snprintf(f.nearest, sizeof f.nearest, "%s", s.nearestStable);
+    std::snprintf(f.source, sizeof f.source, "%s", s.source);
+    f.mission = debouncedMission(f.mission);
 
     if (f.online) s.reason = Reason::Online;
     else if (f.dead) s.reason = Reason::Dead;

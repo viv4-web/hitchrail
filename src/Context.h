@@ -21,6 +21,8 @@ struct State {
     const char* nearestStable = "";
     float nearestDistance = -1.0f;  // metres, -1 if unknown
     float x = 0, y = 0, z = 0;      // player position
+    const char* source = "table";   // what nearestDistance was measured to: "stablehand" (a ped found at runtime) or "table"
+    float stableX = 0, stableY = 0, stableZ = 0;  // the point it was measured to
 };
 
 // Re-evaluate now (at most once per frame is enough).

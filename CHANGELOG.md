@@ -4,6 +4,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [0.1.0-m1.1] - unreleased (M1.1, test build)
+
+### Changed
+- Defaults: `MenuKey=F7` (F6 clashed with the game's photo mode), `StableRadius=30`. Valentine's stable point corrected to (-360, 781, 116) from the M1 test log.
+- The menu is drawn in the game's own style: black panel, framed "HITCHRAIL" header with a "Horses" subtitle, dark rows with a red selection outline, divider and one-line description, and Select/Back hints at the bottom right (controller letters when a pad is in use). Game textures are loaded at runtime from the game's own texture dictionaries (nothing is shipped), with plain rectangles as the fallback. Esc now goes back.
+- "Store current horse" is greyed out until storing exists.
+- `MenuKey` is limited to F7 to F11. Out-of-range INI values are clamped and logged.
+
+### Added
+- "Hitchrail stable" prompt (native UI prompt) near a stable; it opens the menu.
+- In-game **Settings** (radius, max stored horses, menu key, prompt on/off, log level), saved to `Hitchrail.ini` atomically with comments kept. `MaxStoredHorses`, `ShowPrompt` INI keys.
+- Context looks for the stable-hand ped at runtime and measures to it, falling back to the table; the log names the source. Debug log of the player position whenever "near stable" changes.
+- `GET_MISSION_FLAG` must stay true for 5 s to count; raw changes are logged at Info with the position.
+- Host tests for the layout maths, limits and INI editing.
+
 ## [0.1.0-m1] - unreleased (M1, test build)
 
 ### Added

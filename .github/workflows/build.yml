@@ -24,6 +24,10 @@ jobs:
         run: |
           g++ -std=c++20 -Wall -Wextra -Isrc -Ithird_party tests/storage_json_test.cpp src/StorageJson.cpp -o storage_json_test
           ./storage_json_test
+          g++ -std=c++20 -Wall -Wextra -Isrc tests/layout_test.cpp -o layout_test
+          ./layout_test
+          g++ -std=c++20 -Wall -Wextra -Isrc tests/settings_test.cpp -o settings_test
+          ./settings_test
 
       - name: Configure
         run: cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64-x86_64.cmake -DCMAKE_BUILD_TYPE=Release

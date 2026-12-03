@@ -44,8 +44,10 @@ A *virtual stable*: storing a horse snapshots it through public script natives, 
 
 ## Menu, input and context (M1)
 
-- **Open:** `MenuKey` (default F6, read with `GetAsyncKeyState` only while the game window has focus). If `Context` says no, a three-second notice gives the reason ("Go to a stable (nearest: Valentine, 143 m)").
+- **Open:** `MenuKey` (default F7; F7 to F11 allowed), or the "Hitchrail stable" prompt (`UiPrompt`, INPUT_CONTEXT_B, a free-standing prompt so the game's own Stable prompt is untouched), read with `GetAsyncKeyState` only while the game window has focus). If `Context` says no, a three-second notice gives the reason ("Go to a stable (nearest: Valentine, 143 m)").
 - **While open:** all game controls are disabled each frame (`DISABLE_ALL_CONTROL_ACTIONS`) and the menu reads the *frontend* controls with `IS_DISABLED_CONTROL_JUST_PRESSED`, which cover keyboard (arrows, Enter, Backspace) and controller (D-pad, A, B). The menu closes by itself if Context stops allowing it.
+- **Style (M1.1):** layout is in design pixels for a 1080-high screen (`Layout.h`, host-tested at 1080p, 1440p and ultrawide); the screen size comes from `GET_SCREEN_RESOLUTION`. Game textures (`generic_textures`, `menu_textures`, see NATIVES.md) are requested while the menu is open and released on close; if a dictionary does not load in 3 s, that part falls back to plain rectangles and a warning is logged. `PlainMenu=1` forces the fallback. Fonts use the game's font tags inside the text; the tag names are hidden INI keys (`FontTitle`, `FontHeader`, `FontBody`) because they are not verified in game.
+- **Settings (M1.1):** limits in `Limits.h`; `IniEdit.h` rewrites single keys and keeps comments and unknown keys; `saveConfig` writes a temp file and replaces `Hitchrail.ini`.
 - **Drawing:** `DRAW_RECT` plus the `UIDEBUG::_BG_*` text natives; no UI library. Text goes through `VAR_STRING(10, "LITERAL_STRING", text)` called by hand.
 - **Context** is evaluated at most every 250 ms (and fresh when the key is pressed). Every flag change is logged at Debug level.
 

@@ -24,6 +24,9 @@ LoadResult load();
 // Number of stored horses (0 until load() has run).
 size_t count();
 
+// True when the stable holds MaxStoredHorses (Config) or more. upsert() of a new horse is refused then.
+bool full();
+
 const storage::Data& data();
 
 // Insert, or replace the record with the same id, then save. False (and logged) on failure.

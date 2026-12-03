@@ -13,7 +13,14 @@
 // hitching posts too. NOT YET VERIFIED IN GAME: when the menu key is refused, Hitchrail.log says how far
 // away the nearest stable is and prints the player's position, so wrong entries can be corrected.
 
+// Model of the stable-hand NPC in the Story Mode stables (Context also looks for this ped at runtime and
+// measures to it when found). Name U_M_M_BwmStablehand_01, hash 0xA27B73FE, from the PedHash list of
+// scripthookrdr2dotnet (Zlib) at commit 0c607f51f31d14786c4d6cdaa54f3dde59e2bdb6. Whether every town's
+// stable-hand uses this model is NOT YET VERIFIED IN GAME; the log says which source was used.
+
 namespace hr::data {
+
+inline constexpr unsigned kStablehandModel = 0xA27B73FE;
 
 struct StableSite {
     const char* name;
@@ -21,7 +28,9 @@ struct StableSite {
 };
 
 inline constexpr StableSite kStables[] = {
-    {"Valentine", -365.2f, 791.94f, 116.18f},
+    // Corrected from the M1 test log: the table value (-365.2, 791.94) was ~12 m from where the player
+    // actually uses the stable; refused at (-355.42, 780.53) with 15 m, used at (-359.94, 781.18, 116.21).
+    {"Valentine", -360.0f, 781.0f, 116.0f},
     {"Strawberry", -1817.1f, -568.64f, 155.98f},
     {"Emerald Ranch", 1393.46f, 353.09f, 87.63f},
     {"Van Horn", 2968.86f, 792.97f, 51.4f},
