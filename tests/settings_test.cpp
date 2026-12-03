@@ -64,6 +64,10 @@ int main() {
     CHECK(c == "; only a comment\n\n[General]\nMenuKey=F8\n");
     // Empty file.
     CHECK(ini::setKey("", "General", "A", "1") == "[General]\nA=1\n");
+    // Profile= round-trips and is added to an INI that lacks it.
+    std::string d = ini::setKey("[General]\nMenuKey=F7\n", "General", "Profile", "Playthrough 2");
+    CHECK(d == "[General]\nMenuKey=F7\nProfile=Playthrough 2\n");
+    CHECK(ini::setKey(d, "General", "Profile", "Playthrough 3") == "[General]\nMenuKey=F7\nProfile=Playthrough 3\n");
     // Setting twice is stable.
     CHECK(ini::setKey(ini::setKey(src, "General", "StableRadius", "40"), "General", "StableRadius", "40") == a);
 

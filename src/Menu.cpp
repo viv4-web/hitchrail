@@ -432,29 +432,36 @@ void changeSetting(int s, int dir) {
 
 void saveSettings() {
     const bool keyChanged = g_edit.menuKey != config().menuKey;
-    // Profile first: create it if "New profile..." was chosen, then switch (this also reloads the stable).
-    if (profileIsNew()) {
-        const std::string name = profile::nextName(g_profList);
-        if (!Storage::createProfile(name)) {
-            notice("Could not create the profile, see Hitchrail.log");
-            return;
-        }
-        g_edit.profile = name;
+    // Decide the profile name first (no files touched yet).
+    const bool createNew = profileIsNew();
+    if (createNew) {
+        g_edit.profile = profile::nextName(g_profList);
     } else {
         const std::string& slug = g_profList[g_profIdx];
         g_edit.profile = slug == profile::slug(config().profile) ? config().profile : profile::displayName(slug);
     }
-    if (profile::slug(g_edit.profile) != profile::slug(config().profile)) Storage::switchProfile(g_edit.profile);
-    if (saveConfig(g_edit)) {
-        setConfig(g_edit);
-        log::setLevel(g_edit.logLevel);
-        HR_INFO("Settings saved: MenuKey=%s StableRadius=%.0f MaxStoredHorses=%d ShowPrompt=%d Profile='%s' LogLevel=%s", keyName(g_edit.menuKey).c_str(),
-                g_edit.stableRadius, g_edit.maxHorses, g_edit.showPrompt ? 1 : 0, g_edit.profile.c_str(), kLevelNames[static_cast<int>(g_edit.logLevel)]);
-        notice(keyChanged ? "Saved. Menu key is now " + keyName(g_edit.menuKey) : "Settings saved");
-    } else {
-        HR_ERROR("Settings: could not write Hitchrail.ini");
-        notice("Could not save Hitchrail.ini, see Hitchrail.log");
+    const bool switching = profile::slug(g_edit.profile) != profile::slug(config().profile);
+
+    // Write the INI first: if that fails nothing else changes, so the stable and the INI never disagree.
+    if (!saveConfig(g_edit)) {
+        HR_ERROR("Settings: could not write Hitchrail.ini; nothing was changed");
+        notice("Could not save Hitchrail.ini, nothing changed");
+        return;
     }
+    setConfig(g_edit);
+    log::setLevel(g_edit.logLevel);
+    HR_INFO("Settings saved: MenuKey=%s StableRadius=%.0f MaxStoredHorses=%d ShowPrompt=%d Profile='%s' LogLevel=%s", keyName(g_edit.menuKey).c_str(),
+            g_edit.stableRadius, g_edit.maxHorses, g_edit.showPrompt ? 1 : 0, g_edit.profile.c_str(), kLevelNames[static_cast<int>(g_edit.logLevel)]);
+
+    std::string msg = keyChanged ? "Saved. Menu key is now " + keyName(g_edit.menuKey) : "Settings saved";
+    if (switching) {
+        // A new profile gets its (empty) file now; if that fails the first store creates it instead.
+        if (createNew && !Storage::createProfile(g_edit.profile)) HR_WARN("Profile: could not pre-create the file for '%s'", g_edit.profile.c_str());
+        const Storage::LoadResult r = Storage::switchProfile(g_edit.profile);
+        msg = r.ok ? "Profile: " + g_edit.profile + " (" + std::to_string(r.count) + " horses)"
+                   : "Profile " + g_edit.profile + " could not be read, see Hitchrail.log";
+    }
+    notice(msg);
     g_screenId = Screen::Main;
 }
 
