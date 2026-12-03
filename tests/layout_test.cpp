@@ -54,9 +54,21 @@ int main() {
     CHECK(near(bad.aspect(), 16.0f / 9.0f, 1e-4f));
 
     // Estimated text width grows with length and scale.
-    CHECK(estimateTextWidthPx("abcd", 1.0f) == 4 * 32.0f);
-    CHECK(estimateTextWidthPx("abcd", 0.5f) == 4 * 16.0f);
+    CHECK(estimateTextWidthPx("abcd", 1.0f) == 4 * kCharPx);
+    CHECK(estimateTextWidthPx("abcd", 0.5f) == 2 * kCharPx);
     CHECK(estimateTextWidthPx("", 1.0f) == 0.0f);
+
+    // Fitting: the title must fit inside the 432 px frame (minus margins) and every row inside the panel.
+    CHECK(fitScale("HITCHRAIL", 0.62f, 372.0f) <= 0.62f);
+    CHECK(estimateTextWidthPx("HITCHRAIL", fitScale("HITCHRAIL", 0.62f, 372.0f)) <= 372.0f + 0.01f);
+    CHECK(near(fitScale("HITCHRAIL", 0.30f, 372.0f), 0.30f));                     // already fits: unchanged
+    const float longName = fitScale("Horses - A Very Long Profile Name", 0.45f, 372.0f);
+    CHECK(longName < 0.45f && longName >= 0.25f);
+    CHECK(fitText("short", 0.45f, 372.0f) == "short");
+    const std::string cut = fitText("a really quite long profile name that cannot fit", 0.45f, 200.0f);
+    CHECK(cut.size() < 48 && cut.size() >= 4 && cut.substr(cut.size() - 3) == "...");
+    CHECK(estimateTextWidthPx(cut.c_str(), 0.45f) <= 200.0f + 0.01f);
+    CHECK(fitText("abcdef", 1.0f, 2.0f).size() <= 1);
 
     if (g_failed) {
         std::printf("%d check(s) failed\n", g_failed);

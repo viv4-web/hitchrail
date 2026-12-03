@@ -4,6 +4,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [0.1.0-m1.3] - unreleased (M1.3, test build, with M1.2 profiles)
+
+### Fixed
+- Font tags were printed literally: text now goes through `SET_TEXT_SCALE` + `_SET_TEXT_COLOR` + `VAR_STRING` + `_DISPLAY_TEXT`, which parses the markup.
+- Layout overflow: title, subtitle, rows, description and notice are fitted to their boxes; hints are stacked one per line, right-aligned, so they cannot overlap.
+- The screen aspect now comes from the game window, because `GET_SCREEN_RESOLUTION` reported 1280x720 on a 1440p game; both are logged.
+- Info log "Stable approach: ..." with the position source ('stablehand' or 'table') and position, once per approach.
+
 ## [0.1.0-m1.1] - unreleased (M1.1, test build)
 
 ### Changed

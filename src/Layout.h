@@ -6,6 +6,7 @@
 // (tests/layout_test.cpp).
 
 #include <cstring>
+#include <string>
 
 namespace hr::layout {
 
@@ -32,10 +33,29 @@ inline Rect fromPx(const Screen& s, float left, float top, float wPx, float hPx)
     return Rect{fx(s, left + wPx / 2), fy(top + hPx / 2), fx(s, wPx), fy(hPx)};
 }
 
-// The game has no native to measure text, so centring and right-aligning use an estimate: an average
-// glyph is about half the line height, and a line is about 64 design pixels high at text scale 1.
+// The game has no native to measure text, so alignment and fitting use a deliberately conservative estimate:
+// every glyph is taken as kCharPx design pixels wide at text scale 1 (a wide capital in the title font is
+// about that; most text is narrower, so fitted text ends up a little short of the edge, never past it).
+constexpr float kCharPx = 34.0f;
 inline float estimateTextWidthPx(const char* text, float scale) {
-    return static_cast<float>(std::strlen(text)) * scale * 32.0f;
+    return static_cast<float>(std::strlen(text)) * scale * kCharPx;
+}
+
+// Largest scale <= `desired` at which `text` is estimated to fit in `maxWidthPx`, never below `minScale`.
+inline float fitScale(const char* text, float desired, float maxWidthPx, float minScale = 0.25f) {
+    const float len = static_cast<float>(std::strlen(text));
+    if (len <= 0.0f) return desired;
+    float s = maxWidthPx / (len * kCharPx);
+    if (s > desired) s = desired;
+    return s < minScale ? minScale : s;
+}
+
+// `text` cut (with "...") so that it fits `maxWidthPx` at `scale` by the same estimate.
+inline std::string fitText(const std::string& text, float scale, float maxWidthPx) {
+    const size_t maxChars = static_cast<size_t>(maxWidthPx / (scale * kCharPx));
+    if (text.size() <= maxChars) return text;
+    if (maxChars <= 3) return text.substr(0, maxChars);
+    return text.substr(0, maxChars - 3) + "...";
 }
 
 }  // namespace hr::layout

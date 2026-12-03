@@ -11,6 +11,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -72,13 +73,44 @@ const char* varString(const std::string& text) {
 
 layout::Screen g_screen;
 
+// GET_SCREEN_RESOLUTION reported 1280x720 on a 2560x1440 game (M1.1 test), so it is not trusted: the layout
+// aspect comes from the game window's client rect, and both are logged. Layout uses 0..1 fractions, so only the
+// aspect ratio matters.
+HWND findGameWindow() {
+    struct Ctx { DWORD pid; HWND best; long area; } ctx{GetCurrentProcessId(), nullptr, 0};
+    EnumWindows([](HWND h, LPARAM lp) -> BOOL {
+        Ctx* c = reinterpret_cast<Ctx*>(lp);
+        DWORD pid = 0;
+        GetWindowThreadProcessId(h, &pid);
+        if (pid != c->pid || !IsWindowVisible(h)) return TRUE;
+        RECT r;
+        if (!GetClientRect(h, &r)) return TRUE;
+        const long area = (r.right - r.left) * (r.bottom - r.top);
+        if (area > c->area) { c->area = area; c->best = h; }
+        return TRUE;
+    }, reinterpret_cast<LPARAM>(&ctx));
+    return ctx.best;
+}
+
 void refreshScreen() {
-    int w = 0, h = 0;
-    GRAPHICS::GET_SCREEN_RESOLUTION(&w, &h);
-    if (w > 0 && h > 0 && (w != g_screen.w || h != g_screen.h)) {
-        g_screen = layout::Screen{w, h};
-        HR_INFO("Menu: screen %dx%d (aspect %.3f)", w, h, g_screen.aspect());
+    static ULONGLONG lastCheck = 0;
+    const ULONGLONG now = GetTickCount64();
+    if (lastCheck != 0 && now - lastCheck < 1000) return;
+    lastCheck = now;
+    int nw = 0, nh = 0;
+    GRAPHICS::GET_SCREEN_RESOLUTION(&nw, &nh);
+    int ww = 0, wh = 0;
+    if (HWND hwnd = findGameWindow()) {
+        RECT r;
+        if (GetClientRect(hwnd, &r)) { ww = r.right - r.left; wh = r.bottom - r.top; }
     }
+    const layout::Screen next = (ww > 0 && wh > 0) ? layout::Screen{ww, wh} : (nw > 0 && nh > 0) ? layout::Screen{nw, nh} : g_screen;
+    static int ln = -1, lnh = -1, lw = -1, lh = -1;
+    if (nw != ln || nh != lnh || ww != lw || wh != lh) {
+        ln = nw; lnh = nh; lw = ww; lh = wh;
+        HR_INFO("Menu: screen native %dx%d, game window %dx%d; layout uses %dx%d (aspect %.3f)", nw, nh, ww, wh, next.w, next.h, next.aspect());
+    }
+    g_screen = next;
 }
 
 void drawRect(float cx, float cy, float w, float h, int r, int g, int b, int a) {
@@ -143,15 +175,34 @@ std::string fonted(const std::string& text, const std::string& face) {
     return "<FONT FACE='" + face + "'>" + text + "</FONT>";
 }
 
+// Text goes through the path the game's own scripts use, which parses RDR2 text markup (font tags):
+//   SET_TEXT_SCALE, _SET_TEXT_COLOR, VAR_STRING(10, "LITERAL_STRING", text), _DISPLAY_TEXT(text, x, y).
+// The earlier UIDEBUG::_BG_* path printed the tags literally. SET_TEXT_SCALE (0x4170B650590B3B00) is not in the
+// pinned native DB commit, so it is called by hand; hash from the RDR2Mods native DB and scripthookrdr2dotnet.
+void setTextScale(float scale) {
+    sh::nativeInit(0x4170B650590B3B00ull);
+    sh::nativePush64(sh::arg<float>(scale));
+    sh::nativePush64(sh::arg<float>(scale));
+    sh::nativeCall();
+}
+
 void drawText(const std::string& text, float xPx, float yPx, float scale, int r, int g, int b, int a, const std::string& face = "") {
-    UIDEBUG::_BG_SET_TEXT_SCALE(scale, scale);
-    UIDEBUG::_BG_SET_TEXT_COLOR(r, g, b, a);
-    UIDEBUG::_BG_DISPLAY_TEXT(varString(fonted(text, face)), layout::fx(g_screen, xPx), layout::fy(yPx));
+    setTextScale(scale);
+    HUD::_SET_TEXT_COLOR(r, g, b, a);
+    HUD::_DISPLAY_TEXT(varString(fonted(text, face)), layout::fx(g_screen, xPx), layout::fy(yPx));
+}
+
+// Draw `text` at `desired` scale, shrunk (and as a last resort cut) so it fits `maxWidthPx`.
+void drawFit(const std::string& text, float xPx, float yPx, float desired, float maxWidthPx, int r, int g, int b, int a, const std::string& face) {
+    const float scale = layout::fitScale(text.c_str(), desired, maxWidthPx);
+    drawText(layout::fitText(text, scale, maxWidthPx), xPx, yPx, scale, r, g, b, a, face);
 }
 
 // There is no text-measuring native; centring and right-alignment use layout::estimateTextWidthPx.
-void drawTextCentered(const std::string& text, float centerPx, float yPx, float scale, int r, int g, int b, int a, const std::string& face) {
-    drawText(text, centerPx - layout::estimateTextWidthPx(text.c_str(), scale) / 2, yPx, scale, r, g, b, a, face);
+void drawTextCentered(const std::string& text, float centerPx, float yPx, float desired, float maxWidthPx, int r, int g, int b, int a, const std::string& face) {
+    const float scale = layout::fitScale(text.c_str(), desired, maxWidthPx);
+    const std::string t = layout::fitText(text, scale, maxWidthPx);
+    drawText(t, centerPx - layout::estimateTextWidthPx(t.c_str(), scale) / 2, yPx, scale, r, g, b, a, face);
 }
 
 bool gameHasFocus() {
@@ -226,17 +277,19 @@ struct Hint {
     std::string key, label;
 };
 
-// Bottom-right hints, laid out right to left.
+// Bottom-right hints: one per line, right-aligned, stacked upwards from the bottom edge, so they can never
+// overlap however wide the text really is. The first hint is the lowest.
 void drawHints(const std::vector<Hint>& hints) {
-    float right = g_screen.designWidth() - 60;
+    const float right = g_screen.designWidth() - 60;
+    float top = 1010;
     for (const Hint& h : hints) {
-        const float scale = 0.42f;
+        const float scale = 0.40f;
         const std::string text = h.label + "  [" + h.key + "]";
-        const float w = layout::estimateTextWidthPx(text.c_str(), scale) + 28;
+        const float w = layout::estimateTextWidthPx(text.c_str(), scale) + 36;
         const float l = right - w;
-        if (!spritePx(Generic, "selection_box_bg_1d", l, 1010, w, 44, 10, 10, 10, 200)) rectPx(l, 1010, w, 44, 0, 0, 0, 190);
-        drawText(text, l + 14, 1018, scale, 255, 255, 255, 255, config().fontBody);
-        right = l - 16;
+        if (!spritePx(Generic, "selection_box_bg_1d", l, top, w, 44, 10, 10, 10, 200)) rectPx(l, top, w, 44, 0, 0, 0, 190);
+        drawText(text, l + 18, top + 9, scale, 255, 255, 255, 255, config().fontBody);
+        top -= 52;
     }
 }
 
@@ -256,8 +309,8 @@ void drawPanel(const char* subtitle) {
         rectPx(kColL + 6, headT + 100, kColW - 12, 2, 255, 255, 255, 255);
     }
     const float center = kColL + kColW / 2;
-    drawTextCentered("HITCHRAIL", center, headT + 10, 0.80f, 255, 255, 255, 255, cfg.fontTitle);
-    drawTextCentered(subtitle, center, headT + 68, 0.42f, 255, 255, 255, 255, cfg.fontHeader);
+    drawTextCentered("HITCHRAIL", center, headT + 12, 0.62f, kColW - 72, 255, 255, 255, 255, cfg.fontTitle);
+    drawTextCentered(subtitle, center, headT + 68, 0.36f, kColW - 72, 255, 255, 255, 255, cfg.fontHeader);
 }
 
 // One list row; `value` (if any) is drawn at the right edge.
@@ -272,10 +325,17 @@ void drawRow(int i, const std::string& label, const std::string& value, bool sel
         rectPx(kColL + kColW - 3, t, 3, rowH, 200, 30, 30, 255);
     }
     const int c = on ? 255 : 120;
-    drawText(label, kColL + 18, t + 10, 0.45f, c, c, c, on ? 255 : 200, cfg.fontBody);
-    if (!value.empty()) {
+    const float scale = 0.42f, pad = 20;
+    if (value.empty()) {
+        drawFit(label, kColL + pad, t + 12, scale, kColW - 2 * pad, c, c, c, on ? 255 : 200, cfg.fontBody);
+    } else {
+        // Label on the left, value on the right; each gets its share of the row.
         const std::string v = sel ? "<  " + value + "  >" : value;
-        drawText(v, kColL + kColW - 18 - layout::estimateTextWidthPx(v.c_str(), 0.45f), t + 10, 0.45f, c, c, c, 255, cfg.fontBody);
+        const float vScale = layout::fitScale(v.c_str(), scale, (kColW - 2 * pad) * 0.55f);
+        const std::string vt = layout::fitText(v, vScale, (kColW - 2 * pad) * 0.55f);
+        const float vw = layout::estimateTextWidthPx(vt.c_str(), vScale);
+        drawFit(label, kColL + pad, t + 12, scale, kColW - 2 * pad - vw - 16, c, c, c, on ? 255 : 200, cfg.fontBody);
+        drawText(vt, kColL + kColW - pad - vw, t + 12, vScale, c, c, c, 255, cfg.fontBody);
     }
 }
 
@@ -283,7 +343,7 @@ void drawRow(int i, const std::string& label, const std::string& value, bool sel
 void drawFooter(const char* description) {
     const float divT = 930;
     if (!spritePx(MenuTex, "divider_line", kColL, divT, kColW, 4, 255, 255, 255, 255)) rectPx(kColL, divT, kColW, 2, 255, 255, 255, 255);
-    drawText(description, kColL + 4, divT + 14, 0.40f, 255, 255, 255, 255, config().fontBody);
+    drawFit(description, kColL + 4, divT + 16, 0.38f, kColW - 8, 255, 255, 255, 255, config().fontBody);
 }
 
 const char* kLevelNames[] = {"Error", "Warn", "Info", "Debug"};
@@ -381,10 +441,13 @@ void drawMenu() {
 void drawNotice() {
     if (GetTickCount64() >= g_noticeUntil) return;
     refreshScreen();
-    const float w = layout::estimateTextWidthPx(g_notice.c_str(), 0.42f) + 48;
+    const float maxW = std::min(g_screen.designWidth() - 700.0f, 900.0f);  // clear of the left panel and the hints
+    const float scale = layout::fitScale(g_notice.c_str(), 0.42f, maxW - 48);
+    const std::string text = layout::fitText(g_notice, scale, maxW - 48);
+    const float w = layout::estimateTextWidthPx(text.c_str(), scale) + 48;
     const float l = (g_screen.designWidth() - w) / 2;
-    rectPx(l, 920, w, 52, 0, 0, 0, 190);
-    drawText(g_notice, l + 24, 930, 0.42f, 255, 255, 255, 255, config().fontBody);
+    rectPx(l, 930, w, 52, 0, 0, 0, 190);
+    drawText(text, l + 24, 942, scale, 255, 255, 255, 255, config().fontBody);
 }
 
 std::string refusal(const Context::State& s) {
