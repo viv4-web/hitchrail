@@ -1,0 +1,54 @@
+name: Bug report
+description: Something in Hitchrail does not work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Story Mode only. Bugs are handled here on GitHub, not on Nexus.
+        If a horse was stored but did not come back right, use the "Horse not restored" form instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: input
+    id: hitchrail
+    attributes:
+      label: Hitchrail version
+      placeholder: "0.0.1"
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: RDR2.exe version
+      description: Right-click RDR2.exe, Properties, Details. Also on the "RDR2.exe file version" line of Hitchrail.log.
+    validations:
+      required: true
+  - type: input
+    id: scripthook
+    attributes:
+      label: Script Hook RDR2 version
+      description: Right-click ScriptHookRDR2.dll, Properties, Details. Also in Hitchrail.log.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Hitchrail.log
+      description: Paste the whole file. If it is large, paste the part from the start of the session. Reproduce the bug first, then quit the game, so the log is complete.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: other
+    attributes:
+      label: Other mods installed
