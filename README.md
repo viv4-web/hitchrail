@@ -2,7 +2,7 @@
 
 A virtual stable for **Red Dead Redemption 2 Story Mode**. Store the horse you are riding in a file, bring any stored horse back later at a stable. There is no cap on how many you keep, and the game's own four-slot stable is never touched.
 
-> **Status: 0.1.0-m1, pre-release.** The menu opens at a stable and the storage file works, but **storing and retrieving horses is not implemented yet** (planned for v0.1). See the [CHANGELOG](CHANGELOG.md). It does not store or retrieve horses yet. See the [CHANGELOG](CHANGELOG.md) and the milestones in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+> **Status: 0.1.0-m1, pre-release.** The menu opens at a stable and the storage file works, but **storing and retrieving horses is not implemented yet** (planned for v0.1). See the [CHANGELOG](CHANGELOG.md) and the milestones in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Requirements
 

@@ -126,8 +126,8 @@ void drawMenu() {
 
 void drawNotice() {
     if (GetTickCount64() >= g_noticeUntil) return;
-    drawRect(0.5f, 0.885f, 0.42f, 0.05f, 0, 0, 0, 170);
-    drawText(g_notice, 0.30f, 0.868f, 0.42f, 255, 255, 255, 255);
+    drawRect(0.5f, 0.885f, 0.56f, 0.05f, 0, 0, 0, 170);
+    drawText(g_notice, 0.23f, 0.868f, 0.40f, 255, 255, 255, 255);
 }
 
 std::string refusal(const Context::State& s) {

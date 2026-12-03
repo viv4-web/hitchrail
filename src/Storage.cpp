@@ -103,7 +103,7 @@ bool save(const storage::Data& data) {
             // The file on disk was unreadable and we recovered from the backup: keep the bad one aside,
             // and leave the good .bak alone.
             MoveFileExW(main.c_str(), (main + L".corrupt").c_str(), MOVEFILE_REPLACE_EXISTING);
-            HR_WARN("Storage: the unreadable stable.json was moved to stable.json.corrupt");
+            HR_WARN("Storage: the unusable stable.json was moved to stable.json.corrupt");
         }
     }
 
@@ -134,7 +134,7 @@ LoadResult load() {
         g_mainGood = true;
         r.ok = true;
     } else {
-        if (st == ReadStatus::Ok) HR_WARN("Storage: stable.json is not usable: %s", error.c_str());
+        if (st == ReadStatus::Ok) HR_WARN("Storage: stable.json is not usable (%s); trying the backup", error.c_str());
         else if (st == ReadStatus::Error) HR_WARN("Storage: cannot read stable.json (Windows error %lu)", err);
 
         std::string btext, berror;

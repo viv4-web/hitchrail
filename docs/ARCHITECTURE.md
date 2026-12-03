@@ -58,6 +58,7 @@ A *virtual stable*: storing a horse snapshots it through public script natives, 
   "components": ["0x..."], "bond": { "level": 0, "xp": 0 }, "stats": {}, "storedAt": "ISO 8601 UTC" } ] }
 ```
 
+- Fields this build does not know (top level and per horse) are kept and written back, so a newer writer's data survives a re-save. Known fields of the wrong type make the file unusable (backup tried, file never overwritten). Sub-fields of `bond` other than `level` and `xp` are not kept.
 - Loaded when the script thread starts; the log says how many horses it found.
 - Saving writes `stable.json.tmp`, copies the current file to `stable.json.bak`, then renames the temp file over `stable.json` (`MoveFileEx`, replace, write-through).
 - A file that exists but cannot be read is never overwritten: the `.bak` is tried, and if that fails too the store is read-only for the session. If the main file was bad and the `.bak` good, the bad file is moved to `stable.json.corrupt` before the next save and the good `.bak` is left alone.

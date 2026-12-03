@@ -9,7 +9,7 @@
 // Blackwater, Tumbleweed). Colter and Rhodes are in that config too but are not Story Mode stables
 // in that list, so they are left out.
 //
-// The point is the stable-hand, not the whole yard, so StableRadius (Hitchrail.ini) has to cover the
+// The distance used is horizontal (x and y only). The point is the stable-hand, not the whole yard, so StableRadius (Hitchrail.ini) has to cover the
 // hitching posts too. NOT YET VERIFIED IN GAME: when the menu key is refused, Hitchrail.log says how far
 // away the nearest stable is and prints the player's position, so wrong entries can be corrected.
 

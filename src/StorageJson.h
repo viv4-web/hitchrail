@@ -21,15 +21,18 @@ struct HorseRecord {
     int bondXp = 0;
     nlohmann::json stats = nlohmann::json::object();
     std::string storedAt;  // ISO 8601, UTC
+    nlohmann::json extra = nlohmann::json::object();  // fields this build does not know, kept so a re-save loses nothing
 };
 
 struct Data {
     std::vector<HorseRecord> horses;
+    nlohmann::json extra = nlohmann::json::object();  // unknown top-level fields, kept the same way
 };
 
 std::string serialize(const Data& data);
 
-// Returns false and sets `error` if the text is not a valid schema-1 file (nothing in `out` is trusted then).
+// Returns false and sets `error` if the text is not a valid schema-1 file (`out` is untouched then). Never throws.
+// Known fields of the wrong type make the file invalid; unknown fields are kept in `extra`.
 bool parse(const std::string& text, Data& out, std::string& error);
 
 }  // namespace hr::storage
