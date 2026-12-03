@@ -1,0 +1,3 @@
+#pragma once
+// Generated from dist/Hitchrail.ini by CMake.
+static const char kDefaultIni[] = R"HRINI(@HITCHRAIL_DEFAULT_INI@)HRINI";
