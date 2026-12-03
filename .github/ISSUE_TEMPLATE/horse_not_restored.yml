@@ -1,0 +1,53 @@
+name: Horse not restored
+description: A stored horse came back wrong, or not at all
+labels: [horse-restore]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Story Mode only. Please do not edit the file in `Hitchrail/` before reporting; attach it instead.
+  - type: textarea
+    id: looks
+    attributes:
+      label: What was wrong with the retrieved horse?
+      description: Missing, wrong breed or coat, wrong or missing name, tack or gear missing, bond lost, will not come when whistled, and so on.
+    validations:
+      required: true
+  - type: textarea
+    id: stored
+    attributes:
+      label: The horse you stored
+      description: Breed, coat, name, gender, tack. Where and when you stored it.
+    validations:
+      required: true
+  - type: input
+    id: hitchrail
+    attributes:
+      label: Hitchrail version
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: RDR2.exe version
+    validations:
+      required: true
+  - type: input
+    id: scripthook
+    attributes:
+      label: Script Hook RDR2 version
+    validations:
+      required: true
+  - type: textarea
+    id: record
+    attributes:
+      label: The horse's entry from the Hitchrail/stable_*.json file
+      render: json
+  - type: textarea
+    id: log
+    attributes:
+      label: Hitchrail.log
+      description: Paste the whole file from the session where the horse was stored and retrieved.
+      render: text
+    validations:
+      required: true
