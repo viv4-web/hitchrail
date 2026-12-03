@@ -4,7 +4,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
-## [0.0.2] - unreleased
+## [0.0.2] - 2026-12-03
 
 ### Changed
 - Script Hook RDR2 is now a **load-time** dependency instead of a runtime lookup. 0.0.1 looked for `ScriptHookRDR2.dll` with `GetModuleHandle` while the ASI loaded and did not find it (RDR2 1.0.1491.50). `Hitchrail.asi` now imports the seven Script Hook exports, so Windows loads Script Hook first.
