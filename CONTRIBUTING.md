@@ -13,13 +13,13 @@ cmake --build build
 ninja -C build package          # build/Hitchrail-<version>.zip
 ```
 
-Check that no MinGW runtime sneaked in. Only Windows system DLLs may be listed:
+Check the import table: no MinGW runtime DLL, and the `ScriptHookRDR2.dll` imports must match `src/scripthook/ScriptHookRDR2.def` exactly:
 
 ```sh
-x86_64-w64-mingw32-objdump -p build/Hitchrail.asi | grep "DLL Name"
+tools/check_imports.sh build/Hitchrail.asi
 ```
 
-Expected: `KERNEL32.dll`, `msvcrt.dll`, `VERSION.dll`.
+Expected DLLs: `KERNEL32.dll`, `msvcrt.dll`, `VERSION.dll`, `ScriptHookRDR2.dll`. CI runs the same script.
 
 ## Regenerate the native declarations
 

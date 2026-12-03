@@ -1,9 +1,11 @@
 // Hitchrail.asi entry point.
 //
-// DllMain does only loader-lock-safe work: read the INI, open the log, bind the Script Hook exports and
-// register the script. Version lookups run on the script thread when all is well (they touch the file
-// system more than DllMain should). If anything goes wrong we log the reason and return; the game is
-// never taken down. No threads are created, so nothing can outlive the DLL.
+// Hitchrail.asi imports ScriptHookRDR2.dll, so Windows loads Script Hook first. DllMain follows the
+// standard ASI pattern: register the script on attach, unregister on detach. It does only loader-lock-safe
+// work (INI, log file, scriptRegister). Version lookups run on the script thread. No threads are created.
+//
+// If a Script Hook export cannot be resolved, Windows refuses to load this DLL and DllMain never runs; the
+// game then logs nothing from us. A missing Hitchrail.log therefore means "the import failed to resolve".
 
 #include "Config.h"
 #include "Log.h"
@@ -24,52 +26,42 @@ std::string gameVersion() {
     return v.empty() ? "unknown" : v;
 }
 
-void logEnvironment() {
-    HR_INFO("RDR2.exe file version: %s", gameVersion().c_str());
-    std::string hook = sh::hookFileVersion();
-    HR_INFO("ScriptHookRDR2.dll file version: %s", hook.empty() ? "unknown" : hook.c_str());
-}
-
 void scriptMain() {
     try {
-        logEnvironment();
+        std::string hookPath = sh::hookModulePath();
+        HR_INFO("ScriptHookRDR2.dll module: %s", hookPath.empty() ? "NOT FOUND" : hookPath.c_str());
+        std::string hookVer = sh::hookFileVersion();
+        HR_INFO("ScriptHookRDR2.dll file version: %s", hookVer.empty() ? "unknown" : hookVer.c_str());
+        HR_INFO("RDR2.exe file version: %s", gameVersion().c_str());
         HR_INFO("alive: script thread is running");
         for (;;) sh::scriptWait(0);  // M1 adds the menu here
     } catch (...) {
         HR_ERROR("script thread stopped by an unexpected exception");
     }
-    // If we get here the thread must still yield, or Script Hook would spin on a dead script.
+    // The thread must keep yielding, or Script Hook would spin on a dead script.
     for (;;) sh::scriptWait(1000);
 }
 
 void onAttach(HINSTANCE self) {
-    hr::Config cfg = hr::loadConfig();
-    hr::log::init(cfg.logLevel);
-
+    hr::log::init(hr::log::Level::Info);
     HR_INFO("Hitchrail %s starting", HITCHRAIL_VERSION);
+    sh::referenceAllImports();
+
+    hr::Config cfg = hr::loadConfig();
+    hr::log::setLevel(cfg.logLevel);
     HR_INFO("Config: MenuKey=0x%02X LogLevel=%d", cfg.menuKey, static_cast<int>(cfg.logLevel));
     for (const std::string& w : cfg.warnings) HR_WARN("Hitchrail.ini: %s", w.c_str());
 
-    sh::BindResult bound = sh::bind();
-    if (!bound.ok) {
-        HR_ERROR("Script Hook binding FAILED: %s", bound.detail.c_str());
-        // version.dll is a static import, so it is already loaded and this is safe here.
-        HR_INFO("RDR2.exe file version: %s", gameVersion().c_str());
-        HR_ERROR("Hitchrail is inactive. Fix the Script Hook RDR2 install and restart the game.");
-        return;
-    }
-    HR_INFO("Script Hook binding OK: %s", bound.detail.c_str());
-
     sh::scriptRegister(self, scriptMain);
     g_registered = true;
-    HR_INFO("script registered");
+    HR_INFO("script registered (Script Hook linked at load time)");
 }
 
 // processExit: the process is terminating (lpReserved != null). Other DLLs, Script Hook included, may
 // already be gone, so touch nothing of theirs.
 void onDetach(HINSTANCE self, bool processExit) {
     if (!processExit) {
-        if (g_registered && sh::scriptUnregister) sh::scriptUnregister(self);
+        if (g_registered) sh::scriptUnregister(self);
         HR_INFO("Hitchrail unloading");
     }
     hr::log::shutdown();

@@ -57,6 +57,17 @@ void init(Level level) {
     LeaveCriticalSection(&g_lock);
 }
 
+void setLevel(Level level) { g_level = level; }
+
+std::string narrow(const std::wstring& text) {
+    if (text.empty()) return {};
+    int n = WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0, nullptr, nullptr);
+    if (n <= 0) return {};
+    std::string out(static_cast<size_t>(n), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), out.data(), n, nullptr, nullptr);
+    return out;
+}
+
 void shutdown() {
     if (!g_lockReady) return;
     EnterCriticalSection(&g_lock);

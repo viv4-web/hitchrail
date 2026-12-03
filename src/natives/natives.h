@@ -6,7 +6,7 @@
 // Natives   : 7132 in 86 namespaces
 //
 // Each wrapper pushes its arguments through the Script Hook RDR2 exports that
-// ScriptHook.cpp binds at runtime (sh::nativeInit / nativePush64 / nativeCall).
+// Hitchrail.asi imports (sh::nativeInit / nativePush64 / nativeCall, see ScriptHook.h).
 // Nothing here needs the Script Hook SDK.
 
 #include "../ScriptHook.h"
