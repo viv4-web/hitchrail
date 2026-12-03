@@ -36,6 +36,8 @@ void scriptMain() {
         HR_INFO("ScriptHookRDR2.dll file version: %s", hookVer.empty() ? "unknown" : hookVer.c_str());
         HR_INFO("RDR2.exe file version: %s", gameVersion().c_str());
         HR_INFO("alive: script thread is running");
+        hr::Storage::setProfile(hr::config().profile);
+        hr::Storage::migrateLegacy();
         hr::Storage::load();
         for (;;) {
             hr::Menu::tick();  // never throws
@@ -56,8 +58,8 @@ void onAttach(HINSTANCE self) {
     hr::Config cfg = hr::loadConfig();
     hr::setConfig(cfg);
     hr::log::setLevel(cfg.logLevel);
-    HR_INFO("Config: MenuKey=%s StableRadius=%.0f MaxStoredHorses=%d ShowPrompt=%d LogLevel=%d%s", hr::keyName(cfg.menuKey).c_str(),
-            cfg.stableRadius, cfg.maxHorses, cfg.showPrompt ? 1 : 0, static_cast<int>(cfg.logLevel),
+    HR_INFO("Config: MenuKey=%s StableRadius=%.0f MaxStoredHorses=%d ShowPrompt=%d Profile='%s' LogLevel=%d%s", hr::keyName(cfg.menuKey).c_str(),
+            cfg.stableRadius, cfg.maxHorses, cfg.showPrompt ? 1 : 0, cfg.profile.c_str(), static_cast<int>(cfg.logLevel),
             cfg.writeTestRecord ? " WriteTestRecord=1" : "");
     for (const std::string& w : cfg.warnings) HR_WARN("Hitchrail.ini: %s", w.c_str());
 

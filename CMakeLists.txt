@@ -30,8 +30,7 @@ add_library(Hitchrail SHARED
   src/HorseRestore.cpp
   src/Storage.cpp
   src/Menu.cpp
-    src/UiPrompt.cpp
-  src/SaveScope.cpp)
+    src/UiPrompt.cpp)
 
 # Import library for ScriptHookRDR2.dll, generated from our own export list. No Script Hook SDK involved.
 find_program(HITCHRAIL_DLLTOOL NAMES x86_64-w64-mingw32-dlltool dlltool REQUIRED)

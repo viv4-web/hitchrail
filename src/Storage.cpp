@@ -2,10 +2,12 @@
 
 #include "Config.h"
 #include "Log.h"
-#include "SaveScope.h"
+#include "Limits.h"
+#include "Profile.h"
 
 #include <windows.h>
 
+#include <algorithm>
 #include <cstdio>
 
 namespace hr::Storage {
@@ -17,7 +19,12 @@ bool g_readOnly = false;  // set when an existing file could not be read; we the
 bool g_mainGood = true;   // the file on disk is the last good version (so it may become the backup)
 
 std::wstring dir() { return log::gameDir() + L"Hitchrail\\"; }
-std::wstring mainPath() { return dir() + SaveScope::fileName(); }
+std::string g_name = limits::kDefaultProfile;  // active profile name
+std::string g_slug = profile::slug(limits::kDefaultProfile);
+
+std::wstring widen(const std::string& s) { return std::wstring(s.begin(), s.end()); }  // slugs are ASCII
+std::wstring pathFor(const std::string& slug) { return dir() + L"stable_" + widen(slug) + L".json"; }
+std::wstring mainPath() { return pathFor(g_slug); }
 
 enum class ReadStatus { Ok, Missing, Error };
 
@@ -78,12 +85,7 @@ std::string nowIso() {
     return buf;
 }
 
-bool save(const storage::Data& data) {
-    if (g_readOnly) {
-        HR_ERROR("Storage: not saving, the existing stable file could not be read (it is left untouched)");
-        return false;
-    }
-    const std::wstring main = mainPath();
+bool saveTo(const std::wstring& main, const storage::Data& data) {
     const std::wstring tmp = main + L".tmp";
     const std::wstring bak = main + L".bak";
 
@@ -104,7 +106,7 @@ bool save(const storage::Data& data) {
             // The file on disk was unreadable and we recovered from the backup: keep the bad one aside,
             // and leave the good .bak alone.
             MoveFileExW(main.c_str(), (main + L".corrupt").c_str(), MOVEFILE_REPLACE_EXISTING);
-            HR_WARN("Storage: the unusable stable.json was moved to stable.json.corrupt");
+            HR_WARN("Storage: the unusable stable file was moved to the .corrupt file");
         }
     }
 
@@ -117,13 +119,92 @@ bool save(const storage::Data& data) {
     return true;
 }
 
+bool save(const storage::Data& data) {
+    if (g_readOnly) {
+        HR_ERROR("Storage: not saving, the existing stable file could not be read (it is left untouched)");
+        return false;
+    }
+    return saveTo(mainPath(), data);
+}
+
 }  // namespace
+
+void setProfile(const std::string& name) {
+    std::string s = profile::slug(name);
+    if (s.empty()) {
+        g_name = limits::kDefaultProfile;
+        g_slug = profile::slug(g_name);
+    } else {
+        g_name = name;
+        g_slug = s;
+    }
+}
+
+const std::string& profileName() { return g_name; }
+
+void migrateLegacy() {
+    const std::wstring oldMain = dir() + L"stable.json";
+    const std::wstring target = pathFor("playthrough-1");
+    if (GetFileAttributesW(oldMain.c_str()) == INVALID_FILE_ATTRIBUTES) return;
+    if (GetFileAttributesW(target.c_str()) != INVALID_FILE_ATTRIBUTES) {
+        HR_WARN("Profile: old stable.json and stable_playthrough-1.json both exist; leaving stable.json alone");
+        return;
+    }
+    if (MoveFileExW(oldMain.c_str(), target.c_str(), 0)) {
+        MoveFileExW((oldMain + L".bak").c_str(), (target + L".bak").c_str(), 0);  // fine if there is none
+        HR_INFO("Profile: migrated stable.json to stable_playthrough-1.json (profile 'Playthrough 1')");
+    } else {
+        HR_ERROR("Profile: could not rename stable.json to stable_playthrough-1.json (Windows error %lu)", GetLastError());
+    }
+}
+
+std::vector<std::string> listProfiles() {
+    std::vector<std::string> slugs;
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((dir() + L"stable_*.json").c_str(), &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            std::wstring n = fd.cFileName;  // stable_<slug>.json
+            if (n.size() <= 12) continue;
+            std::string s;
+            for (wchar_t c : n.substr(7, n.size() - 12)) s += c < 128 ? static_cast<char>(c) : '?';
+            if (!s.empty() && profile::slug(s) == s) slugs.push_back(s);
+        } while (FindNextFileW(h, &fd));
+        FindClose(h);
+    }
+    if (std::find(slugs.begin(), slugs.end(), g_slug) == slugs.end()) slugs.push_back(g_slug);
+    std::sort(slugs.begin(), slugs.end(), profile::slugLess);
+    return slugs;
+}
+
+bool createProfile(const std::string& name) {
+    const std::string s = profile::slug(name);
+    if (s.empty()) return false;
+    const std::wstring path = pathFor(s);
+    if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) return false;
+    const bool keepGood = g_mainGood;
+    const bool ok = saveTo(path, storage::Data{});
+    g_mainGood = keepGood;
+    if (ok) HR_INFO("Profile: created '%s' (%s)", name.c_str(), log::narrow(path).c_str());
+    else HR_ERROR("Profile: could not create '%s'", name.c_str());
+    return ok;
+}
+
+LoadResult switchProfile(const std::string& name) {
+    setProfile(name);
+    LoadResult r = load();
+    HR_INFO("Profile: switched to '%s' (%llu stored horse(s))", g_name.c_str(), static_cast<unsigned long long>(r.count));
+    return r;
+}
 
 LoadResult load() {
     LoadResult r;
+    g_readOnly = false;
+    g_mainGood = true;
+    g_data = {};
     const std::wstring main = mainPath();
     const std::wstring bak = main + L".bak";
-    HR_INFO("Storage: %s; file %s", SaveScope::describe(), log::narrow(main).c_str());
+    HR_INFO("Storage: profile '%s', file %s", g_name.c_str(), log::narrow(main).c_str());
 
     std::string text, error;
     DWORD err = 0;
@@ -135,8 +216,8 @@ LoadResult load() {
         g_mainGood = true;
         r.ok = true;
     } else {
-        if (st == ReadStatus::Ok) HR_WARN("Storage: stable.json is not usable (%s); trying the backup", error.c_str());
-        else if (st == ReadStatus::Error) HR_WARN("Storage: cannot read stable.json (Windows error %lu)", err);
+        if (st == ReadStatus::Ok) HR_WARN("Storage: the stable file is not usable (%s); trying the backup", error.c_str());
+        else if (st == ReadStatus::Error) HR_WARN("Storage: cannot read the stable file (Windows error %lu)", err);
 
         std::string btext, berror;
         DWORD berr = 0;
@@ -146,7 +227,7 @@ LoadResult load() {
             g_mainGood = (st == ReadStatus::Missing);
             r.ok = true;
             r.fromBackup = true;
-            HR_WARN("Storage: recovered from stable.json.bak");
+            HR_WARN("Storage: recovered from the .bak");
         } else if (st == ReadStatus::Missing && bst == ReadStatus::Missing) {
             g_data = {};
             g_mainGood = true;
@@ -155,7 +236,7 @@ LoadResult load() {
         } else {
             g_readOnly = true;
             r.ok = false;
-            r.detail = "stable.json and stable.json.bak both unreadable; Storage is read-only this session";
+            r.detail = "the stable file and its .bak both unreadable; Storage is read-only this session";
             HR_ERROR("Storage: %s", r.detail.c_str());
         }
     }

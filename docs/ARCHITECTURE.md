@@ -16,8 +16,8 @@ A *virtual stable*: storing a horse snapshots it through public script natives, 
 | `Log` | `Hitchrail.log`; keeps the previous run as `Hitchrail.old.log` | M0 |
 | `Context` | In Story Mode, alive, on foot, controls on (no cutscene), no mission, not wanted, within `StableRadius` of a stable; logs every change at Debug | M1 |
 | `Menu` | Native-drawn menu (`MenuKey`), notice when Context refuses; Store/Retrieve items are placeholders | M1 |
-| `Storage` + `StorageJson` | `Hitchrail\stable.json`, schema 1, atomic write + `.bak`; JSON layer is host-tested | M1 |
-| `SaveScope` | One shared file; no native identifies the save slot (see `docs/NATIVES.md`) | M1 |
+| `Storage` + `StorageJson` | `Hitchrail\stable_<slug>.json` per profile, schema 1, atomic write + `.bak`; JSON layer is host-tested | M1 |
+| `Profile` | Manual profiles: one stable file per playthrough, chosen in Settings (no native identifies the save slot, see `docs/NATIVES.md`). `Profile.h` is pure and host-tested; `Storage` lists, creates and switches profiles | M1.2 |
 | `HorseSnapshot` | Read the active horse: model, components, name, gender, bond, cores, stats | stub (M2) |
 | `HorseRestore` | Spawn, apply, set active, wait until valid | stub (M2) |
 
@@ -53,7 +53,7 @@ A *virtual stable*: storing a horse snapshots it through public script natives, 
 
 ## Storage (M1)
 
-`Hitchrail\stable.json` next to `RDR2.exe`:
+`Hitchrail\stable_<slug>.json` next to `RDR2.exe` (one file per profile; slug = lower-case name with hyphens, e.g. `stable_playthrough-2.json`; the active profile is `Profile=` in `Hitchrail.ini`, default "Playthrough 1"):
 
 ```json
 { "schema": 1, "horses": [ { "id": "", "name": "", "model": "0x...", "gender": 0,
@@ -62,7 +62,7 @@ A *virtual stable*: storing a horse snapshots it through public script natives, 
 
 - Fields this build does not know (top level and per horse) are kept and written back, so a newer writer's data survives a re-save. Known fields of the wrong type make the file unusable (backup tried, file never overwritten). Sub-fields of `bond` other than `level` and `xp` are not kept.
 - Loaded when the script thread starts; the log says how many horses it found.
-- Saving writes `stable.json.tmp`, copies the current file to `stable.json.bak`, then renames the temp file over `stable.json` (`MoveFileEx`, replace, write-through).
+- Saving writes `stable_<slug>.json.tmp`, copies the current file to `stable_<slug>.json.bak`, then renames the temp file over `stable_<slug>.json` (`MoveFileEx`, replace, write-through).
 - A file that exists but cannot be read is never overwritten: the `.bak` is tried, and if that fails too the store is read-only for the session. If the main file was bad and the `.bak` good, the bad file is moved to `stable.json.corrupt` before the next save and the good `.bak` is left alone.
 - `src/StorageJson.*` is pure C++ (no Windows calls) and is unit-tested on the build host: `tests/storage_json_test.cpp`, run by CI. The file handling in `Storage.cpp` is Win32 only and is checked in game.
 
@@ -87,3 +87,10 @@ A *virtual stable*: storing a horse snapshots it through public script natives, 
 | M3 (v0.2) | Tack and gear |
 | M4 (v0.3) | Bond, core values, stats, saddlebags where possible |
 | M5 (v1.0) | Mission lock, edge cases, INI polish, docs, Nexus mirror |
+
+## Profiles (M1.2)
+
+- Profiles are manual (decision, Vivek 2026-12-03): the game has no save-slot native, so the player picks. Settings > Profile cycles through the existing profiles (files matching `stable_*.json`, plus the active one) and "New profile..." (while fewer than 10), which creates the next free "Playthrough N" with an empty file and switches to it on Enter.
+- Switching reloads the store (`Storage::switchProfile`) and logs `Profile: switched to 'Playthrough 2' (N stored horse(s))`. The menu header shows the active profile.
+- Migration: an old `Hitchrail\stable.json` (and `.bak`) is renamed to `stable_playthrough-1.json` at start, logged. If both exist the old one is left alone with a warning.
+- Names are automatic. The DB has `MISC::DISPLAY_ONSCREEN_KEYBOARD` / `UPDATE_ONSCREEN_KEYBOARD`, so renaming through the game's keyboard is possible but not built yet. Deleting a profile is a manual file delete.

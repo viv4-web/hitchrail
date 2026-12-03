@@ -3,6 +3,8 @@
 #include "Config.h"
 #include "Context.h"
 #include "Layout.h"
+#include "Limits.h"
+#include "Profile.h"
 #include "Log.h"
 #include "ScriptHook.h"
 #include "Storage.h"
@@ -34,8 +36,15 @@ enum Item { StoreHorse, StoredHorses, Settings, Close };
 constexpr int ItemCount = 4;
 
 // Settings submenu rows.
-enum Setting { SetRadius, SetMaxHorses, SetMenuKey, SetPrompt, SetLogLevel };
-constexpr int SettingCount = 5;
+enum Setting { SetProfile, SetRadius, SetMaxHorses, SetMenuKey, SetPrompt, SetLogLevel };
+constexpr int SettingCount = 6;
+
+// Profile row: the existing profiles (slugs) and, if there is room, "New profile..." as the last choice.
+std::vector<std::string> g_profList;
+int g_profIdx = 0;  // == g_profList.size() means "New profile..."
+bool profileCanCreate() { return static_cast<int>(g_profList.size()) < limits::kMaxProfiles; }
+int profileChoices() { return static_cast<int>(g_profList.size()) + (profileCanCreate() ? 1 : 0); }
+bool profileIsNew() { return g_profIdx >= static_cast<int>(g_profList.size()); }
 enum class Screen { Main, Settings };
 Screen g_screenId = Screen::Main;
 int g_settingSel = 0;
@@ -245,6 +254,10 @@ void activate(int item) {
             break;
         case Settings:
             g_edit = config();
+            g_profList = Storage::listProfiles();
+            g_profIdx = 0;
+            for (size_t i = 0; i < g_profList.size(); ++i)
+                if (g_profList[i] == profile::slug(config().profile)) g_profIdx = static_cast<int>(i);
             g_screenId = Screen::Settings;
             g_settingSel = 0;
             HR_INFO("Menu: Settings opened");
@@ -350,6 +363,7 @@ const char* kLevelNames[] = {"Error", "Warn", "Info", "Debug"};
 
 std::string settingLabel(int s) {
     switch (s) {
+        case SetProfile: return "Profile";
         case SetRadius: return "Stable radius";
         case SetMaxHorses: return "Max stored horses";
         case SetMenuKey: return "Menu key";
@@ -362,6 +376,9 @@ std::string settingLabel(int s) {
 std::string settingValue(int s) {
     char b[32];
     switch (s) {
+        case SetProfile:
+            if (profileIsNew()) return "New profile...";
+            return g_profList[g_profIdx] == profile::slug(config().profile) ? config().profile : profile::displayName(g_profList[g_profIdx]);
         case SetRadius: std::snprintf(b, sizeof b, "%.0f m", g_edit.stableRadius); return b;
         case SetMaxHorses: return std::to_string(g_edit.maxHorses);
         case SetMenuKey: return keyName(g_edit.menuKey);
@@ -373,6 +390,7 @@ std::string settingValue(int s) {
 
 const char* settingDescription(int s) {
     switch (s) {
+        case SetProfile: return profileIsNew() ? "Start a fresh stable for a new playthrough." : "Which stable your horses are kept in.";
         case SetRadius: return "How close to a stable you must be.";
         case SetMaxHorses: return "How many horses your stable keeps.";
         case SetMenuKey: return "Key that opens this menu.";
@@ -386,6 +404,9 @@ const char* settingDescription(int s) {
 // the choice lists; the numbers stop at their limits.
 void changeSetting(int s, int dir) {
     switch (s) {
+        case SetProfile:
+            g_profIdx = (g_profIdx + dir + profileChoices()) % profileChoices();
+            break;
         case SetRadius: {
             const float v = g_edit.stableRadius + dir * limits::kRadiusStep;
             if (v >= limits::kRadiusMin && v <= limits::kRadiusMax) g_edit.stableRadius = v;
@@ -411,11 +432,24 @@ void changeSetting(int s, int dir) {
 
 void saveSettings() {
     const bool keyChanged = g_edit.menuKey != config().menuKey;
+    // Profile first: create it if "New profile..." was chosen, then switch (this also reloads the stable).
+    if (profileIsNew()) {
+        const std::string name = profile::nextName(g_profList);
+        if (!Storage::createProfile(name)) {
+            notice("Could not create the profile, see Hitchrail.log");
+            return;
+        }
+        g_edit.profile = name;
+    } else {
+        const std::string& slug = g_profList[g_profIdx];
+        g_edit.profile = slug == profile::slug(config().profile) ? config().profile : profile::displayName(slug);
+    }
+    if (profile::slug(g_edit.profile) != profile::slug(config().profile)) Storage::switchProfile(g_edit.profile);
     if (saveConfig(g_edit)) {
         setConfig(g_edit);
         log::setLevel(g_edit.logLevel);
-        HR_INFO("Settings saved: MenuKey=%s StableRadius=%.0f MaxStoredHorses=%d ShowPrompt=%d LogLevel=%s", keyName(g_edit.menuKey).c_str(),
-                g_edit.stableRadius, g_edit.maxHorses, g_edit.showPrompt ? 1 : 0, kLevelNames[static_cast<int>(g_edit.logLevel)]);
+        HR_INFO("Settings saved: MenuKey=%s StableRadius=%.0f MaxStoredHorses=%d ShowPrompt=%d Profile='%s' LogLevel=%s", keyName(g_edit.menuKey).c_str(),
+                g_edit.stableRadius, g_edit.maxHorses, g_edit.showPrompt ? 1 : 0, g_edit.profile.c_str(), kLevelNames[static_cast<int>(g_edit.logLevel)]);
         notice(keyChanged ? "Saved. Menu key is now " + keyName(g_edit.menuKey) : "Settings saved");
     } else {
         HR_ERROR("Settings: could not write Hitchrail.ini");
@@ -432,7 +466,7 @@ void drawMenu() {
         drawHints({{g_usingPad ? "B" : "Esc", "Cancel"}, {g_usingPad ? "A" : "Enter", "Save"}, {g_usingPad ? "D-pad" : "Left/Right", "Change"}});
         return;
     }
-    drawPanel("Horses");
+    drawPanel(("Horses - " + config().profile).c_str());
     for (int i = 0; i < ItemCount; ++i) drawRow(i, itemLabel(i), "", i == g_selected, itemEnabled(i));
     drawFooter(itemDescription(g_selected));
     drawHints({{g_usingPad ? "B" : "Esc", "Back"}, {g_usingPad ? "A" : "Enter", "Select"}});

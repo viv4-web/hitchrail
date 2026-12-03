@@ -59,7 +59,7 @@ Passed to `PAD::IS_DISABLED_CONTROL_JUST_PRESSED(0, hash)`. These are the fronte
 
 The menu key itself (`MenuKey`, default F7) is read with the Win32 `GetAsyncKeyState`, only while the game window has focus.
 
-## Save slots (SaveScope research, M1)
+## Save slots (research, M1; profiles in M1.2)
 
 **Question:** can a script tell which save slot is loaded, so each playthrough gets its own stable file?
 
@@ -71,7 +71,7 @@ The menu key itself (`MenuKey`, default F7) is read with the Win32 `GetAsyncKeyS
 - `NETWORK::*` ids (`GET_UNIQUE_INT_FOR_PLAYER`, session and instance ids): multiplayer, meaningless in Story Mode.
 - Nothing under `STATS`, `PERSISTENCE`, `PERSCHAR` or `DLC` mentions a slot.
 
-**Decision:** one shared file, `Hitchrail\stable.json` (`SaveScope::fileName()`). **Known limitation:** two playthroughs on different slots see the same stored horses. Ideas for later, none tried: a fingerprint of data that differs per playthrough (needs a native that exposes it), or a per-slot choice in the menu.
+**Decision (M1.2, superseding the single shared file):** manual profiles, one `stable_<slug>.json` per playthrough, chosen in Settings. No automatic save detection. See docs/ARCHITECTURE.md, "Profiles".
 
 ## Stable positions (Context)
 

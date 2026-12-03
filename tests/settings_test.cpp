@@ -3,6 +3,7 @@
 
 #include "IniEdit.h"
 #include "Limits.h"
+#include "Profile.h"
 
 #include <cstdio>
 
@@ -31,6 +32,21 @@ int main() {
     CHECK(limits::snapMaxHorses(45, &ch) == 50 && ch);
     CHECK(limits::validMenuKey(0x76) && limits::validMenuKey(0x7A));
     CHECK(!limits::validMenuKey(0x75) && !limits::validMenuKey(0x7B) && !limits::validMenuKey('K'));
+
+    // Profiles.
+    CHECK(profile::slug("Playthrough 2") == "playthrough-2");
+    CHECK(profile::slug("  My  Run!! ") == "my-run");
+    CHECK(profile::slug("???") == "");
+    CHECK(profile::slug("A_b-c") == "a-b-c");
+    CHECK(profile::displayName("playthrough-12") == "Playthrough 12");
+    CHECK(profile::displayName(profile::slug("Playthrough 3")) == "Playthrough 3");
+    CHECK(profile::nextName({}) == "Playthrough 1");
+    CHECK(profile::nextName({"playthrough-1"}) == "Playthrough 2");
+    CHECK(profile::nextName({"playthrough-1", "playthrough-3"}) == "Playthrough 2");
+    CHECK(profile::nextName({"playthrough-2", "x"}) == "Playthrough 1");
+    CHECK(profile::slugLess("playthrough-2", "playthrough-10"));
+    CHECK(!profile::slugLess("playthrough-10", "playthrough-2"));
+    CHECK(limits::kMaxProfiles == 10);
 
     const std::string src = "; my comment\r\n[General]\r\n; radius note\r\nStableRadius = 30\r\nMyOwnKey=keep me\r\n\r\n[Other]\r\nStableRadius=1\r\n";
     // Replace keeps comments, unknown keys, the other section, and CRLF.

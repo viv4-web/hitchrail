@@ -12,6 +12,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - The screen aspect now comes from the game window, because `GET_SCREEN_RESOLUTION` reported 1280x720 on a 1440p game; both are logged.
 - Info log "Stable approach: ..." with the position source ('stablehand' or 'table') and position, once per approach.
 
+### Added
+- Profiles: one stable file per playthrough, `Hitchrail\stable_<name>.json`. Settings > Profile cycles through them or creates "New profile..." (Playthrough 2, 3, ..., max 10). `Profile=` in `Hitchrail.ini` (default "Playthrough 1"). The menu header shows the active profile. Switching applies at once.
+- An old `stable.json` is renamed to `stable_playthrough-1.json` on first start.
+
+### Removed
+- `SaveScope` (single shared file).
+
 ## [0.1.0-m1.1] - unreleased (M1.1, test build)
 
 ### Changed

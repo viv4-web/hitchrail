@@ -40,10 +40,20 @@ You can change everything in the game: stable menu > **Settings**. Left/Right (o
 | `MenuKey` | `F7`, `F8`, `F9`, `F10`, `F11` (F6 is the game's photo mode) | `F7` |
 | `StableRadius` | 5 to 50 metres, steps of 5 | `30` |
 | `MaxStoredHorses` | 10 to 100, steps of 10; Store is refused when full | `50` |
+| `Profile` | Name of the active profile (see below); change it in Settings | `Playthrough 1` |
 | `ShowPrompt` | `1` shows the "Hitchrail stable" prompt, `0` hides it | `1` |
 | `LogLevel` | `Error`, `Warn`, `Info`, `Debug` | `Info` |
 
 The limits live in `src/Limits.h`; forks may change them.
+
+## Profiles: one stable per playthrough
+
+The game gives mods no way to tell save slots apart, so you choose. Each profile is a separate stable file, `Hitchrail\stable_<name>.json`, and the menu header shows the active one ("Horses - Playthrough 2").
+
+- **Start a fresh playthrough:** stable menu > **Settings** > **Profile**, press Right until it says "New profile...", press Enter. This creates "Playthrough 2" (then 3, ...) with an empty stable and switches to it at once. Up to 10 profiles.
+- **Switch back:** Settings > Profile, Left/Right to the profile, Enter.
+- **Delete a profile:** not in the menu. Close the game and delete `Hitchrail\stable_<name>.json` (and its `.bak`). Profile names are automatic for now (no rename).
+- **Upgrading:** an old `Hitchrail\stable.json` is renamed to `stable_playthrough-1.json` on first start.
 
 ## Report bugs
 

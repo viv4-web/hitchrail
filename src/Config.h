@@ -13,6 +13,7 @@ struct Config {
     int menuKey = limits::kMenuKeyDefault;   // VK_F7 (F6 is the game's photo mode); one of limits::kMenuKeys
     float stableRadius = limits::kRadiusDefault;  // metres, limits::kRadiusMin..Max
     int maxHorses = limits::kMaxHorsesDefault;    // limits::kMaxHorsesMin..Max
+    std::string profile = limits::kDefaultProfile;  // active profile name, see Profile.h
     bool showPrompt = true;                  // the "Hitchrail stable" prompt
     bool writeTestRecord = false;            // hidden debug flag, see docs/ARCHITECTURE.md
     bool plainMenu = false;                  // hidden: no game textures and no font tags, plain rectangles
@@ -31,7 +32,7 @@ Config loadConfig();
 const Config& config();
 void setConfig(const Config& cfg);
 
-// Write the user-changeable settings (MenuKey, StableRadius, MaxStoredHorses, ShowPrompt, LogLevel) into
+// Write the user-changeable settings (MenuKey, StableRadius, MaxStoredHorses, ShowPrompt, Profile, LogLevel) into
 // Hitchrail.ini atomically (temp file + replace), keeping comments and unknown keys. False on failure.
 bool saveConfig(const Config& cfg);
 
