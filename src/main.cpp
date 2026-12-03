@@ -56,8 +56,9 @@ void onAttach(HINSTANCE self) {
     hr::Config cfg = hr::loadConfig();
     hr::setConfig(cfg);
     hr::log::setLevel(cfg.logLevel);
-    HR_INFO("Config: MenuKey=0x%02X StableRadius=%.1f LogLevel=%d%s", cfg.menuKey, cfg.stableRadius,
-            static_cast<int>(cfg.logLevel), cfg.writeTestRecord ? " WriteTestRecord=1" : "");
+    HR_INFO("Config: MenuKey=%s StableRadius=%.0f MaxStoredHorses=%d ShowPrompt=%d LogLevel=%d%s", hr::keyName(cfg.menuKey).c_str(),
+            cfg.stableRadius, cfg.maxHorses, cfg.showPrompt ? 1 : 0, static_cast<int>(cfg.logLevel),
+            cfg.writeTestRecord ? " WriteTestRecord=1" : "");
     for (const std::string& w : cfg.warnings) HR_WARN("Hitchrail.ini: %s", w.c_str());
 
     sh::scriptRegister(self, scriptMain);

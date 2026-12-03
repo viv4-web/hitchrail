@@ -1,6 +1,7 @@
 #pragma once
 // Hitchrail.ini: read at startup, created with defaults if missing.
 
+#include "Limits.h"
 #include "Log.h"
 
 #include <string>
@@ -9,9 +10,15 @@
 namespace hr {
 
 struct Config {
-    int menuKey = 0x75;                      // VK_F6
-    float stableRadius = 15.0f;              // metres
+    int menuKey = limits::kMenuKeyDefault;   // VK_F7 (F6 is the game's photo mode); one of limits::kMenuKeys
+    float stableRadius = limits::kRadiusDefault;  // metres, limits::kRadiusMin..Max
+    int maxHorses = limits::kMaxHorsesDefault;    // limits::kMaxHorsesMin..Max
+    bool showPrompt = true;                  // the "Hitchrail stable" prompt
     bool writeTestRecord = false;            // hidden debug flag, see docs/ARCHITECTURE.md
+    bool plainMenu = false;                  // hidden: no game textures and no font tags, plain rectangles
+    std::string fontTitle = "$title1";       // hidden: game font tags; empty = the game's default font
+    std::string fontHeader = "$title2";
+    std::string fontBody = "$body";
     log::Level logLevel = log::Level::Info;  // applies once the log is open
     std::vector<std::string> warnings;       // bad values; the caller logs them once the log is open
 };
@@ -23,6 +30,13 @@ Config loadConfig();
 // The configuration loaded at startup (defaults until loadConfig has run).
 const Config& config();
 void setConfig(const Config& cfg);
+
+// Write the user-changeable settings (MenuKey, StableRadius, MaxStoredHorses, ShowPrompt, LogLevel) into
+// Hitchrail.ini atomically (temp file + replace), keeping comments and unknown keys. False on failure.
+bool saveConfig(const Config& cfg);
+
+// "F7" for VK_F7 and so on; "0x.." for anything else.
+std::string keyName(int vk);
 
 // Virtual-key code from "F6", "K", "7" or "0x75"; fallback if it cannot be parsed.
 int parseKey(const std::string& text, int fallback);

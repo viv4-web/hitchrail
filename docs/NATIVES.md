@@ -52,7 +52,12 @@ Passed to `PAD::IS_DISABLED_CONTROL_JUST_PRESSED(0, hash)`. These are the fronte
 | `INPUT_FRONTEND_ACCEPT` | `0xC7B5340A` | Enter | A | untested |
 | `INPUT_FRONTEND_CANCEL` | `0x156F7119` | Backspace | B | untested |
 
-The menu key itself (`MenuKey`, default F6) is read with the Win32 `GetAsyncKeyState`, only while the game window has focus.
+| `INPUT_FRONTEND_LEFT` | `0xA65EBAB4` | Arrow Left | D-pad left | untested |
+| `INPUT_FRONTEND_RIGHT` | `0xDEB34313` | Arrow Right | D-pad right | untested |
+| `INPUT_FRONTEND_PAUSE_ALTERNATE` | `0x4A903C11` | Esc | | untested (Esc is also read with `GetAsyncKeyState`) |
+| `INPUT_CONTEXT_B` | `0x3B24C470` | F | B | the "Hitchrail stable" prompt control, untested |
+
+The menu key itself (`MenuKey`, default F7) is read with the Win32 `GetAsyncKeyState`, only while the game window has focus.
 
 ## Save slots (SaveScope research, M1)
 
@@ -74,7 +79,7 @@ The menu key itself (`MenuKey`, default F6) is read with the Win32 `GetAsyncKeyS
 
 | Stable | x | y | z |
 | --- | --- | --- | --- |
-| Valentine | -365.20 | 791.94 | 116.18 |
+| Valentine | -360.00 | 781.00 | 116.00 |
 | Strawberry | -1817.10 | -568.64 | 155.98 |
 | Emerald Ranch | 1393.46 | 353.09 | 87.63 |
 | Van Horn | 2968.86 | 792.97 | 51.40 |
@@ -82,7 +87,7 @@ The menu key itself (`MenuKey`, default F6) is read with the Win32 `GetAsyncKeyS
 | Blackwater | -876.85 | -1365.55 | 43.53 |
 | Tumbleweed | -5514.81 | -3040.25 | -2.39 |
 
-**Untested.** The numbers mark the stable-hand, not the whole yard, so `StableRadius` (default 15 m) may be too small near the hitching posts. Whenever the menu key is refused, `Hitchrail.log` prints the player position and the distance to the nearest stable; use that to correct entries or the radius.
+**Untested except Valentine.** Valentine was corrected from the M1 test log (player used the stable at (-359.94, 781.18, 116.21); refused at (-355.42, 780.53) with 15 m). The others still mark the stable-hand as listed by rsg-horses, which was ~12 m off in Valentine, so expect corrections. `StableRadius` default is 30 m. Whenever the menu key is refused, `Hitchrail.log` prints the player position and the distance to the nearest stable; use that to correct entries or the radius.
 
 ## Text and drawing
 
@@ -91,3 +96,38 @@ The native DB has no `SET_TEXT_SCALE`-style text natives under `HUD`, so the men
 ## Cutscenes
 
 The DB has no `CUTSCENE` namespace. Context treats "player control is off" (`IS_PLAYER_CONTROL_ON` false) as "in a cutscene or scripted sequence". Untested; it may also be false in other moments, and `GET_MISSION_FLAG` may not mean what its name suggests in RDR2. The Debug log shows every flag change.
+
+## M1.1 additions
+
+### Game textures used (all drawn at runtime from the game; none shipped)
+
+| Dictionary | Texture | Used for | Verified in game |
+| --- | --- | --- | --- |
+| `generic_textures` | `menu_header_1a` | header frame (white double line, ornate corners) | untested |
+| `generic_textures` | `selection_box_bg_1d` | row backgrounds and hint backgrounds (tinted dark) | untested |
+| `menu_textures` | `divider_line` | thin white divider above the description | untested |
+
+Names come from the femga/rdr3_discoveries texture lists (`useful_info_from_rpfs/textures/menu_textures`, commit 477aaaccadb7f0c042286611d9939009636cff12). If a dictionary does not load in 3 s, or its texture draws nothing, the matching part is drawn with plain rectangles; the log says "texture dictionary ... did not load". The red selection outline is four `DRAW_RECT` bars, not a texture (no verified red outline texture was found). No controller button glyph texture was found, so controller hints use the letters `[A]` / `[B]`.
+
+| Native | Hash | Use |
+| --- | --- | --- |
+| `TXD::REQUEST_STREAMED_TEXTURE_DICT` | `0xC1BA29DF5631B0F8` | load a dictionary |
+| `TXD::HAS_STREAMED_TEXTURE_DICT_LOADED` | `0x54D6900929CCF162` | wait for it |
+| `TXD::SET_STREAMED_TEXTURE_DICT_AS_NO_LONGER_NEEDED` | `0x4ACA10A91F66F1E2` | release on close |
+| `GRAPHICS::DRAW_SPRITE` | `0xC9884ECADE94CB34` | draw a texture |
+| `GRAPHICS::GET_SCREEN_RESOLUTION` | `0x66773C92835D0909` | scale the layout |
+| `PAD::IS_USING_KEYBOARD_AND_MOUSE` | `0xA571D46727E2B718` | keyboard or controller hints |
+| `HUD::_UI_PROMPT_REGISTER_BEGIN` / `_SET_CONTROL_ACTION` / `_SET_TEXT` / `_REGISTER_END` / `_SET_ENABLED` / `_SET_VISIBLE` / `_IS_JUST_PRESSED` / `_DELETE` | see `natives.h` | the "Hitchrail stable" prompt (untested) |
+| `PED::GET_PED_NEARBY_PEDS`, `ENTITY::GET_ENTITY_MODEL`, `ENTITY::DOES_ENTITY_EXIST` | see `natives.h` | find the stable-hand ped (untested) |
+
+### Fonts
+
+Text uses the game's font tags: `<FONT FACE='$title1'>...</FONT>`. The exact tag names (`$title1`, `$title2`, `$body`) are **unverified guesses** from memory of community scripts; no source was found to confirm them. If the game ignores a tag the text shows in the default font (or the tag text shows); change `FontTitle`, `FontHeader`, `FontBody` in `Hitchrail.ini` (empty value = default font), or set `PlainMenu=1`.
+
+### Stable-hand model
+
+`U_M_M_BwmStablehand_01`, hash `0xA27B73FE` (scripthookrdr2dotnet PedHash list, Zlib). A RedM stable config (docs.jumpon-studios.com/RedM/stable.md) uses this model for the Valentine, Saint Denis, Strawberry, Blackwater, Tumbleweed and Emerald stables; other towns are unchecked. Detection is untested; the log line `context: stable position source is 'stablehand' ...` or `'table'` shows what happened.
+
+### GET_MISSION_FLAG
+
+The DB has no description for `GET_MISSION_FLAG` / `SET_MISSION_FLAG`. In the M1 test the flag went false -> true in free roam near Valentine's stable, so it is not a reliable "on a mission" signal. It is now debounced (must stay true 5 s); raw changes are logged at Info with the player position. Not resolved: collect more logs.
