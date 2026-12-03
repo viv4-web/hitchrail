@@ -52,6 +52,12 @@ const storage::Data& data();
 // Insert, or replace the record with the same id, then save. False (and logged) on failure.
 bool upsert(const storage::HorseRecord& record);
 
+// The record with this id, or nullptr. Valid until the next change to the store.
+const storage::HorseRecord* find(const std::string& id);
+
+// Delete the record with this id and save. False (and logged) if it does not exist or the save fails (nothing changes then).
+bool remove(const std::string& id);
+
 // The dummy record written by the WriteTestRecord debug flag (fixed id, so it never piles up).
 storage::HorseRecord makeTestRecord();
 

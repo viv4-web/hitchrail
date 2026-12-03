@@ -28,9 +28,11 @@ struct StableSite {
 };
 
 inline constexpr StableSite kStables[] = {
-    // Corrected from the M1 test log: the table value (-365.2, 791.94) was ~12 m from where the player
-    // actually uses the stable; refused at (-355.42, 780.53) with 15 m, used at (-359.94, 781.18, 116.21).
-    {"Valentine", -360.0f, 781.0f, 116.0f},
+    // Valentine, from the M1 and M1.5 test logs: the player always opens the menu standing around (-350, 766, 116),
+    // 15 to 20 m from the old point (-360, 781, 116). The stable-hand ped was never found at runtime (the three
+    // "candidates" in the M1.5 ped dump, 0x2FD9844A, 0xC8DA3400 and 0x400B3937, are horses: Shire Raven Black,
+    // Arabian White, Tennessee Walker Chestnut), so the point is moved to about where the player stands.
+    {"Valentine", -352.0f, 770.0f, 116.0f},
     {"Strawberry", -1817.1f, -568.64f, 155.98f},
     {"Emerald Ranch", 1393.46f, 353.09f, 87.63f},
     {"Van Horn", 2968.86f, 792.97f, 51.4f},

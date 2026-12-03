@@ -4,6 +4,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [0.1.0] - unreleased (M2, test build)
+
+### Added
+- **Store current horse:** snapshots the player's own saddle horse within 10 m (model, outfit, components, gender; bond probes logged only), writes the record atomically, shows "<name> stored", then removes the horse. A failure keeps the horse and says why.
+- **Stored horses** screen (name, stored date, scrolling list) with **Retrieve** and **Release** (confirmation first).
+- **Retrieve:** spawns the model 4 m in front of the player, applies outfit and components, makes it the player's saddle horse, then deletes the record. Spawn or claim failure deletes the spawned horse and keeps the record. A swap confirmation stores the horse that is out first.
+- `Storage::remove` / `find`; `HorseInfo.h` (hash text, breed labels, ids) with a host test; generated `data/PedModels.h` (1,690 ped model names) and `tools/gen_ped_models.py`.
+- The Debug ped dump now names each model.
+
+### Changed
+- Valentine stable point moved to (-352, 770, 116), near where the player stands; the three "stable-hand candidates" from the M1.5 ped dump are horse models, not a stable-hand.
+- Version is now plain `0.1.0` (no `-m` suffix).
+
+### Known gaps
+- Untested in game. No native reads a horse's player-given name, so the name is the breed label; gender and bonding cannot be restored. See `docs/NATIVES.md`.
+
 ## [0.1.0-m1.5] - unreleased (M1.5, test build)
 
 ### Fixed

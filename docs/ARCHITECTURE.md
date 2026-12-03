@@ -71,6 +71,13 @@ A *virtual stable*: storing a horse snapshots it through public script natives, 
 
 `WriteTestRecord=1` under `[General]` in `Hitchrail.ini` (not in the default file) writes one dummy record (fixed id `00000000-test-record`, replaced rather than added) each time the menu opens. Use it to check the round trip: open the menu, restart the game with the flag at 0, and "Stored horses (1)" plus a `Storage: loaded 1 stored horse(s)` log line show the file was read back.
 
+## Store and retrieve (M2)
+
+- `HorseSnapshot` reads the player's saddle horse into a `HorseRecord` (and deletes a horse from the world). `StableOps` runs Store in two halves: `store()` writes the record, then `completeStore()` deletes the horse one frame later, after the notice was drawn; if deletion fails the record is rolled back, so a horse never exists twice or not at all. `release()` deletes a record.
+- `HorseRestore` is a small state machine (`start`, `tick` every frame, `takeResult`): request the model, spawn, outfit, components, claim as saddle horse, read it back, then remove the record. Any failure deletes the spawned horse and keeps the record.
+- The menu has five screens (Main, Settings, Stored, Detail, Confirm); all are built by `MenuScene.h` and host-tested for overflow, including a full 10-row list page.
+- `HorseInfo.h` and `data/PedModels.h` (generated, `tools/gen_ped_models.py`) are pure and tested on the host.
+
 ## Loading and safety
 
 - `DllMain` follows the standard ASI pattern: `scriptRegister` on attach, `scriptUnregister` on detach. It does only loader-lock-safe work (INI, log file); version lookups run on the script thread.
