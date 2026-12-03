@@ -4,6 +4,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [0.1.0-m1.5] - unreleased (M1.5, test build)
+
+### Fixed
+- The Debug ped-model dump now runs right after a stable approach is detected, lists every ped within 60 m whatever the distance to the stable, and always logs the count, so the stable-hand model can be found from one log.
+- Docs no longer say fonts use `$title1` tags by default.
+
 ## [0.1.0-m1.4] - unreleased (M1.4, test build)
 
 ### Fixed

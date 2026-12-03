@@ -131,7 +131,7 @@ Names come from the femga/rdr3_discoveries texture lists (`useful_info_from_rpfs
 
 ### Fonts
 
-Text uses the game's font tags: `<FONT FACE='$title1'>...</FONT>`, drawn through `_DISPLAY_TEXT` (see Text and drawing). An empty Font* INI value means no tag and the default font. The exact tag names (`$title1`, `$title2`, `$body`) are **unverified guesses** from memory of community scripts; no source was found to confirm them. If the game ignores a tag the text shows in the default font (or the tag text shows); change `FontTitle`, `FontHeader`, `FontBody` in `Hitchrail.ini` (empty value = default font), or set `PlainMenu=1`.
+Text is plain by default: `FontTitle`, `FontHeader` and `FontBody` in `Hitchrail.ini` are empty and nothing is sent as markup. The tag syntax `<FONT FACE='NAME'>...</FONT>` is kept only as an opt-in experiment (a non-empty value turns it on); it printed literally in the M1.1 and M1.3 tests, so treat it as unverified and likely not working. No font-selecting native exists in the DB.
 
 ### Stable-hand model
 

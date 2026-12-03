@@ -72,9 +72,6 @@ bool findStablehand(Ped player, const Vector3& pos, float* ox, float* oy, float*
     alignas(8) std::int64_t buf[kMax + 1] = {};
     buf[0] = kMax;
     const int n = PED::GET_PED_NEARBY_PEDS(player, reinterpret_cast<Any*>(buf), -1, 0);
-    const bool logPeds = g_logPeds;
-    g_logPeds = false;
-    if (logPeds) HR_DEBUG("context: GET_PED_NEARBY_PEDS returned %d; models of peds within 40 m follow (to find the stable-hand model)", n);
     float bestD = 40.0f;
     bool found = false;
     for (int i = 0; i < n && i < kMax; ++i) {
@@ -84,7 +81,6 @@ bool findStablehand(Ped player, const Vector3& pos, float* ox, float* oy, float*
         const Vector3 c = ENTITY::GET_ENTITY_COORDS(p, true, false);
         const float dx = pos.x - c.x, dy = pos.y - c.y;
         const float d = std::sqrt(dx * dx + dy * dy);
-        if (logPeds && d <= 40.0f) HR_DEBUG("context: ped model 0x%08X at %.1f m (%.2f, %.2f, %.2f)", model, d, c.x, c.y, c.z);
         if (model != data::kStablehandModel) continue;
         if (d < bestD) {
             bestD = d;
@@ -93,6 +89,25 @@ bool findStablehand(Ped player, const Vector3& pos, float* ox, float* oy, float*
         }
     }
     return found;
+}
+
+// Once per stable approach (Debug): every ped within 60 m with its model hash, whether or not the stable-hand was
+// found, so the real stable-hand model can be identified from a player's log. Runs right after the approach is
+// detected, whatever the distance to the stable.
+void dumpNearbyPeds(Ped player, const Vector3& pos) {
+    constexpr int kMax = 32;
+    alignas(8) std::int64_t buf[kMax + 1] = {};
+    buf[0] = kMax;
+    const int n = PED::GET_PED_NEARBY_PEDS(player, reinterpret_cast<Any*>(buf), -1, 0);
+    HR_DEBUG("context: stable approach ped dump: GET_PED_NEARBY_PEDS returned %d (player at %.2f, %.2f, %.2f)", n, pos.x, pos.y, pos.z);
+    for (int i = 0; i < n && i < kMax; ++i) {
+        const Ped p = static_cast<Ped>(buf[i + 1]);
+        if (p == 0 || p == player || !ENTITY::DOES_ENTITY_EXIST(p)) continue;
+        const Vector3 c = ENTITY::GET_ENTITY_COORDS(p, true, false);
+        const float dx = pos.x - c.x, dy = pos.y - c.y;
+        const float d = std::sqrt(dx * dx + dy * dy);
+        if (d <= 60.0f) HR_DEBUG("context: ped model 0x%08X at %.1f m (%.2f, %.2f, %.2f)", ENTITY::GET_ENTITY_MODEL(p), d, c.x, c.y, c.z);
+    }
 }
 
 // GET_MISSION_FLAG went false -> true at 21:24:57 in the M1 test while the player was in free roam near the
@@ -173,6 +188,10 @@ State evaluate(float stableRadius) {
     else s.reason = Reason::Ok;
 
     logChanges(f, s);
+    if (g_logPeds) {
+        g_logPeds = false;
+        dumpNearbyPeds(ped, pos);
+    }
     g_state = s;  // a fresh evaluation also refreshes the cache, so update() never serves something older
     g_lastEval = GetTickCount64();
     return s;
