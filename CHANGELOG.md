@@ -4,6 +4,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [0.1.0-m1.4] - unreleased (M1.4, test build)
+
+### Fixed
+- Font tags were still printed literally in M1.3 (also through `_DISPLAY_TEXT`). The menu now sends plain text only: `FontTitle`/`FontHeader`/`FontBody` are empty by default, and tags are an opt-in, unverified experiment. `<` and `>` are stripped from every drawn string.
+- Text, rows and hints now fit: the scene is built by a pure `MenuScene.h` (host-tested at 1080p, 1440p, ultrawide and 720p for overflow and overlap). Hints are two single lines, right-aligned ("Select  Enter", "Back  Esc"). Selection arrows on value rows are game sprites, not `<` `>` characters.
+- Debug log of all ped models within 40 m once per stable approach, to identify the real stable-hand model (the guessed 0xA27B73FE found nothing).
+
 ## [0.1.0-m1.3] - unreleased (M1.3, test build, with M1.2 profiles)
 
 ### Fixed
