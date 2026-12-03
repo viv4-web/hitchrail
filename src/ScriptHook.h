@@ -1,6 +1,8 @@
 #pragma once
 // Runtime binding to ScriptHookRDR2.dll. We never link against the Script Hook SDK;
 // we look the exports up by their decorated names with GetProcAddress.
+// The decorated names other than scriptRegister, scriptWait and nativeInit are derived from MSVC x64
+// mangling and are not yet confirmed against a real ScriptHookRDR2.dll.
 
 #include <windows.h>
 
@@ -26,7 +28,7 @@ struct BindResult {
     std::string detail;  // human-readable, goes to Hitchrail.log
 };
 
-// Find ScriptHookRDR2.dll (already loaded, else LoadLibrary) and bind every export.
+// Find the already loaded ScriptHookRDR2.dll and bind every export. Safe to call from DllMain.
 BindResult bind();
 
 // File version of the loaded ScriptHookRDR2.dll ("" if unavailable). Not safe under the loader lock.

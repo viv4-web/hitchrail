@@ -3,11 +3,15 @@
 
 #include "Log.h"
 
+#include <string>
+#include <vector>
+
 namespace hr {
 
 struct Config {
     int menuKey = 0x75;                      // VK_F6
     log::Level logLevel = log::Level::Info;  // applies once the log is open
+    std::vector<std::string> warnings;       // bad values; the caller logs them once the log is open
 };
 
 // Reads <gameDir>\Hitchrail.ini (writing the defaults first if the file does not exist).

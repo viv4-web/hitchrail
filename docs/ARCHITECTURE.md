@@ -45,7 +45,8 @@ If binding fails, Hitchrail logs the reason and does nothing else.
 
 ## Loading and safety
 
-- `DllMain` does only loader-lock-safe work: read the INI, open the log, bind, register. Anything that loads `version.dll` runs on the script thread.
+- `DllMain` does only loader-lock-safe work: read the INI, open the log, bind, register. Version lookups run on the script thread (on a failed bind they run in `DllMain`; `version.dll` is a static import, so already loaded).
+- No threads are created; `DllMain` never calls `LoadLibrary`, and on process exit it touches nothing of Script Hook.
 - Exceptions never cross the Script Hook boundary. The script thread catches everything and keeps yielding.
 - Static runtime (`-static`): the `.asi` imports only `KERNEL32`, `msvcrt` and `VERSION`.
 

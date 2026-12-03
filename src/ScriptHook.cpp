@@ -50,15 +50,13 @@ std::string listExports(HMODULE mod) {
 BindResult bind() {
     BindResult r;
 
+    // Script Hook loads the .asi files itself, so its DLL is already in the process. We do not call
+    // LoadLibrary here: bind() runs inside DllMain, under the loader lock.
     g_module = GetModuleHandleW(L"ScriptHookRDR2.dll");
     const char* how = "already loaded";
     if (!g_module) {
-        g_module = LoadLibraryW(L"ScriptHookRDR2.dll");
-        how = "loaded by Hitchrail";
-    }
-    if (!g_module) {
-        r.detail = "ScriptHookRDR2.dll could not be found or loaded (Windows error " +
-                   std::to_string(GetLastError()) + "). Is Script Hook RDR2 installed next to RDR2.exe?";
+        r.detail = "ScriptHookRDR2.dll is not loaded in the game process. Install Script Hook RDR2 next to "
+                   "RDR2.exe and start the game with it.";
         return r;
     }
 
