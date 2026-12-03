@@ -1,0 +1,11 @@
+; Export list of ScriptHookRDR2.dll (MSVC x64 decorated names), used only to generate an import library
+; at build time with dlltool. This file contains names, no code, and nothing from the Script Hook SDK.
+LIBRARY ScriptHookRDR2.dll
+EXPORTS
+    "?scriptRegister@@YAXPEAUHINSTANCE__@@P6AXXZ@Z"
+    "?scriptUnregister@@YAXPEAUHINSTANCE__@@@Z"
+    "?scriptWait@@YAXK@Z"
+    "?nativeInit@@YAX_K@Z"
+    "?nativePush64@@YAX_K@Z"
+    "?nativeCall@@YAPEA_KXZ"
+    "?getGlobalPtr@@YAPEA_KH@Z"

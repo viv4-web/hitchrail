@@ -2,7 +2,7 @@
 
 A virtual stable for **Red Dead Redemption 2 Story Mode**. Store the horse you are riding in a file, bring any stored horse back later at a stable. There is no cap on how many you keep, and the game's own four-slot stable is never touched.
 
-> **Status: 0.0.1, scaffold only, not yet tested in game.** This build is meant to load, find Script Hook RDR2 and write `Hitchrail.log`. It does not store or retrieve horses yet. See the [CHANGELOG](CHANGELOG.md) and the milestones in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+> **Status: 0.0.2, scaffold only.** This build loads, registers a script and writes `Hitchrail.log`. It does not store or retrieve horses yet. See the [CHANGELOG](CHANGELOG.md) and the milestones in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Requirements
 
@@ -15,7 +15,7 @@ Hitchrail needs nothing else: no .NET, no Visual C++ runtime, no MinGW DLLs.
 
 1. Download `Hitchrail-<version>.zip` from the [Releases](../../releases) page.
 2. Copy `Hitchrail.asi` and `Hitchrail.ini` into the game folder, next to `RDR2.exe`.
-3. Start the game in **Story Mode**. `Hitchrail.log` appears next to `RDR2.exe`.
+3. Start the game in **Story Mode**. `Hitchrail.log` appears next to `RDR2.exe`. If it does not, Script Hook RDR2 is missing or does not match your game version, and Windows refused to load Hitchrail.
 
 ## Uninstall
 

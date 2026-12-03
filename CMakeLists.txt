@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(Hitchrail VERSION 0.0.1 LANGUAGES CXX)
+project(Hitchrail VERSION 0.0.2 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -27,13 +27,25 @@ add_library(Hitchrail SHARED
   src/Menu.cpp
   src/SaveScope.cpp)
 
+# Import library for ScriptHookRDR2.dll, generated from our own export list. No Script Hook SDK involved.
+find_program(HITCHRAIL_DLLTOOL NAMES x86_64-w64-mingw32-dlltool dlltool REQUIRED)
+set(SH_DEF "${CMAKE_SOURCE_DIR}/src/scripthook/ScriptHookRDR2.def")
+set(SH_IMPLIB "${CMAKE_BINARY_DIR}/libScriptHookRDR2.dll.a")
+add_custom_command(
+  OUTPUT "${SH_IMPLIB}"
+  COMMAND "${HITCHRAIL_DLLTOOL}" -m i386:x86-64 --input-def "${SH_DEF}" --dllname ScriptHookRDR2.dll --output-lib "${SH_IMPLIB}"
+  DEPENDS "${SH_DEF}"
+  COMMENT "Generating import library for ScriptHookRDR2.dll")
+add_custom_target(scripthook_implib DEPENDS "${SH_IMPLIB}")
+add_dependencies(Hitchrail scripthook_implib)
+
 set_target_properties(Hitchrail PROPERTIES PREFIX "" OUTPUT_NAME "Hitchrail" SUFFIX ".asi")
 target_include_directories(Hitchrail PRIVATE src "${CMAKE_BINARY_DIR}/generated")
 target_include_directories(Hitchrail SYSTEM PRIVATE third_party)
 target_compile_definitions(Hitchrail PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 target_compile_options(Hitchrail PRIVATE -Wall -Wextra)
 target_link_options(Hitchrail PRIVATE -static -static-libgcc -static-libstdc++ -Wl,--exclude-all-symbols)
-target_link_libraries(Hitchrail PRIVATE version)
+target_link_libraries(Hitchrail PRIVATE "${SH_IMPLIB}" version)
 
 # `ninja package` -> build/Hitchrail-<version>.zip
 set(STAGE "${CMAKE_BINARY_DIR}/stage")

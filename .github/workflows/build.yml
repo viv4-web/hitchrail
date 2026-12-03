@@ -26,13 +26,8 @@ jobs:
       - name: Build
         run: cmake --build build
 
-      - name: Check imports (no MinGW runtime DLLs)
-        run: |
-          x86_64-w64-mingw32-objdump -p build/Hitchrail.asi | grep "DLL Name" | tee imports.txt
-          if grep -iE "libgcc|libstdc|libwinpthread|libgomp" imports.txt; then
-            echo "MinGW runtime DLL dependency found" >&2
-            exit 1
-          fi
+      - name: Check imports (system DLLs + exact Script Hook names)
+        run: tools/check_imports.sh build/Hitchrail.asi
 
       - name: Package
         id: pkg

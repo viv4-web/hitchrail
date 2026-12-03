@@ -12,7 +12,11 @@ const std::wstring& gameDir();
 
 // Open <gameDir>\Hitchrail.log. The previous log is kept once as Hitchrail.old.log.
 void init(Level level);
+void setLevel(Level level);
 void shutdown();
+
+// UTF-16 to UTF-8, for paths in log lines.
+std::string narrow(const std::wstring& text);
 
 void write(Level level, const char* fmt, ...) __attribute__((format(printf, 2, 3)));
 
