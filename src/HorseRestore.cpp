@@ -35,12 +35,15 @@ void finish(bool ok, const std::string& msg) {
     else HR_WARN("Retrieve: failed, record kept. %s", msg.c_str());
 }
 
-void deleteSpawned(Ped horse) {
-    if (horse == 0 || !ENTITY::DOES_ENTITY_EXIST(horse)) return;
+bool deleteSpawned(Ped horse) {
+    if (horse == 0 || !ENTITY::DOES_ENTITY_EXIST(horse)) return true;
     ENTITY::SET_ENTITY_AS_MISSION_ENTITY(horse, true, true);
     alignas(8) std::int64_t h = horse;
     PED::DELETE_PED(reinterpret_cast<Ped*>(&h));
-    HR_DEBUG("retrieve: deleted the spawned horse %d (exists now: %d)", horse, ENTITY::DOES_ENTITY_EXIST(horse) ? 1 : 0);
+    const bool gone = !ENTITY::DOES_ENTITY_EXIST(horse);
+    HR_DEBUG("retrieve: deleted the spawned horse %d (gone: %d)", horse, gone ? 1 : 0);
+    if (!gone) HR_ERROR("retrieve: could not delete the spawned horse %d; it may exist twice (also in the stable file)", horse);
+    return gone;
 }
 
 // Spawn, dress and claim. Returns "" on success, otherwise the reason (the spawned horse is already deleted).
@@ -49,8 +52,9 @@ std::string spawnAndClaim() {
     const Ped me = PLAYER::PLAYER_PED_ID();
     const float heading = ENTITY::GET_ENTITY_HEADING(me);
     const Vector3 at = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me, 0.0f, 4.0f, 0.0f);
-    float groundZ = at.z;
-    const BOOL ground = MISC::GET_GROUND_Z_FOR_3D_COORD(at.x, at.y, at.z + 2.0f, &groundZ, false);
+    alignas(8) float gz[2] = {at.z, 0.0f};  // 8-byte slot, in case the native writes a full script slot
+    const BOOL ground = MISC::GET_GROUND_Z_FOR_3D_COORD(at.x, at.y, at.z + 2.0f, &gz[0], false);
+    const float groundZ = gz[0];
     const float z = ground ? groundZ : at.z;
     HR_DEBUG("retrieve: spawn point (%.2f, %.2f, %.2f) 4 m in front of the player (GET_GROUND_Z_FOR_3D_COORD=%d groundZ=%.2f), heading %.0f",
              at.x, at.y, z, ground, groundZ, heading + 180.0f);
@@ -95,8 +99,7 @@ std::string spawnAndClaim() {
     HR_DEBUG("retrieve: check: _GET_SADDLE_HORSE_FOR_PLAYER=%d GET_MOUNT_OWNED_BY_PLAYER=%d _GET_PLAYER_OWNER_OF_MOUNT=%d (horse %d, player %d)",
              saddle, owned, owner, horse, player);
     if (saddle != horse) {
-        deleteSpawned(horse);
-        return "The game did not accept the horse as yours";
+        return deleteSpawned(horse) ? "The game did not accept the horse as yours" : "The game did not accept the horse as yours, and it could not be removed again";
     }
     return "";
 }
@@ -140,8 +143,7 @@ void tick() {
         const std::string full = storage::serialize([&] { storage::Data d; d.horses.push_back(g_rec); return d; }());
         if (!Storage::remove(g_rec.id)) {
             const Ped saddle = PLAYER::_GET_SADDLE_HORSE_FOR_PLAYER(PLAYER::PLAYER_ID());
-            deleteSpawned(saddle);
-            finish(false, "Could not update the stable file");
+            finish(false, deleteSpawned(saddle) ? "Could not update the stable file" : "Could not update the stable file; the horse is out and also still stored");
             return;
         }
         HR_INFO("Retrieve: full record\n%s", full.c_str());

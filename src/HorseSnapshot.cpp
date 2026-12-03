@@ -33,7 +33,9 @@ constexpr int kAttributeProbe = 10;  // attribute indices 0..9 are logged (meani
 bool horseIsOut() {
     const Player player = PLAYER::PLAYER_ID();
     const Ped horse = PLAYER::_GET_SADDLE_HORSE_FOR_PLAYER(player);
-    return horse != 0 && ENTITY::DOES_ENTITY_EXIST(horse) && !ENTITY::IS_ENTITY_DEAD(horse);
+    if (horse == 0 || !ENTITY::DOES_ENTITY_EXIST(horse) || ENTITY::IS_ENTITY_DEAD(horse)) return false;
+    // A borrowed horse is not "yours", so it does not block Retrieve (Store would refuse it, a swap could not work).
+    return horse != PLAYER::_GET_TEMP_PLAYER_HORSE(player);
 }
 
 Result take() {
@@ -106,6 +108,12 @@ Result take() {
 
     // Name: no native in the pinned DB reads a horse's player-given name (SET_PED_NAME_DEBUG is write-only and
     // debug-only), so the record carries the breed label as its name.
+    if (rec.components.empty() && outfit == 0) {
+        // Nothing readable came back (the natives are untested): do not write a bare record and delete the horse.
+        r.error = "Could not read this horse's look, so it was not stored";
+        HR_WARN("snapshot: no components and no outfit hash read; refusing to store");
+        return r;
+    }
     rec.id = horse::makeId(stampNow(), static_cast<unsigned>(GetTickCount64() ^ (static_cast<unsigned>(std::rand()) << 8)));
     rec.name = horse::label(model);
     rec.model = horse::hashString(model);

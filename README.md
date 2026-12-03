@@ -1,6 +1,6 @@
 # Hitchrail
 
-A virtual stable for **Red Dead Redemption 2 Story Mode**. Store the horse you are riding in a file, bring any stored horse back later at a stable. There is no cap on how many you keep, and the game's own four-slot stable is never touched.
+A virtual stable for **Red Dead Redemption 2 Story Mode**. Store the horse you are riding in a file, bring any stored horse back later at a stable. You can keep up to 100 (default 50, see Settings), and the game's own four-slot stable is never touched.
 
 > **Status: 0.1.0, test build, not yet released.** Storing and retrieving is in but has only been written against the native DB, not played yet. **Back up your save files before you try it** (see below). See the [CHANGELOG](CHANGELOG.md) and the milestones in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
