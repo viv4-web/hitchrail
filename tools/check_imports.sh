@@ -12,10 +12,10 @@ if echo "$dump" | grep "DLL Name" | grep -iE "libgcc|libstdc|libwinpthread|libgo
   echo "FAIL: MinGW runtime DLL dependency" >&2; exit 1
 fi
 
-actual="$(echo "$dump" | awk '/DLL Name: ScriptHookRDR2.dll/{f=1;next} f&&/DLL Name/{f=0} f&&/^\t[0-9a-f]+\t +[0-9]+ +/{print $3}' | sort)"
+actual="$(echo "$dump" | sed -n '/DLL Name: ScriptHookRDR2.dll/,/^$/p' | grep -oE '\?[^[:space:]]+$' | sort)"
 expected="$(grep '^ *"' "$root/src/scripthook/ScriptHookRDR2.def" | tr -d ' "' | sort)"
 echo "ScriptHookRDR2.dll imports:"; echo "$actual"
-if [ "$actual" != "$expected" ]; then
+if [ -z "$actual" ] || [ "$actual" != "$expected" ]; then
   echo "FAIL: ScriptHookRDR2.dll imports differ from the .def" >&2
   echo "expected:" >&2; echo "$expected" >&2
   exit 1
