@@ -4,6 +4,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [0.1.0-probe1] - unreleased (release probe, test build)
+
+### Added
+- **Release probe:** on Store, right before the horse is deleted, calls `_CLEAR_ACTIVE_ANIMAL_OWNER`, `SET_PED_OWNS_ANIMAL(false)`, `_SET_PLAYER_OWNS_MOUNT(player, 0)` and, only if `_GET_PERSCHAR_INDEX_FROM_PED_INDEX` finds one, `_DELETE_PERSCHAR`, logging the game's getters before, after each step, after the delete and again 2 s and 8 s later (`probe:` lines, Info level). If the delete fails the ownership is claimed again. Aim: find out whether any runtime native frees the game's stable slot (no dedicated native exists).
+- **Fingerprint check:** Store refuses a horse whose fingerprint (model + outfit + gender + sorted components) is already stored, with a notice. Checked against every stored record, so files from 0.1.0 are covered. `stats.fingerprint` holds a short id. Two different horses with the same breed, look and tack count as the same (known false positive).
+- `horse::fingerprint` / `fingerprintId` with host tests.
+
+### Changed
+- Store and Retrieve are test-only: they work only at log level Debug (Settings > Log level), otherwise a notice says so. Release and the list are unchanged.
+- Zip name `0.1.0-probe1` (CMake default suffix).
+
+
 ## [0.1.0] - unreleased (M2, test build)
 
 ### Added
