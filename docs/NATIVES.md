@@ -165,3 +165,21 @@ None of these has been run in the game yet; every call and its result is logged 
 - **Gender:** `IS_PED_MALE` reads it; nothing sets it, so a horse comes back with whatever its model spawns as.
 - **Bonding level:** only setters exist (`_SET_MOUNT_BONDING_LEVEL`, `COMPENDIUM_HORSE_BONDING`); the attribute probe lines in the log are guesses at where it lives.
 - **Coat / tints:** only the outfit hash and the shop-item components are captured.
+
+## M2.1: release probe (all UNTESTED in game)
+
+No native frees a Story Mode stable slot (pinned DB e8558ab, whole DB searched). The probe (`src/ReleaseProbe.cpp`) runs on Store, before the horse is deleted, and logs the getters after every step. Lines start `probe:` and are written at Info.
+
+| Step | Native | Arguments | Note |
+| --- | --- | --- | --- |
+| 1 | `PED::_CLEAR_ACTIVE_ANIMAL_OWNER` | `(horse, true)` | the DB names one BOOL `clear`; `true` is a guess |
+| 2 | `PED::SET_PED_OWNS_ANIMAL` | `(player ped, horse, false)` | |
+| 3 | `PLAYER::_SET_PLAYER_OWNS_MOUNT` | `(player, 0)` | takes a mount, not a flag, so "false" is passed as no mount |
+| 4 | `PERSCHAR::_GET_PERSCHAR_INDEX_FROM_PED_INDEX`, then `_DELETE_PERSCHAR` | `(horse)`, `(perschar)` | delete only if the index is not 0 or -1 and `_IS_PERSISTENT_CHARACTER_VALID` says 1; the miss value of the lookup is undocumented, so the raw value is logged |
+
+Getters logged before, after each step, after the delete, and 2 s and 8 s later: `_GET_SADDLE_HORSE_FOR_PLAYER`, `GET_MOUNT_OWNED_BY_PLAYER`, `_GET_ACTIVE_HORSE_FOR_PLAYER`, `_GET_TEMP_PLAYER_HORSE`, `_GET_PLAYER_OWNER_OF_MOUNT(horse)`, `_GET_PERSCHAR_INDEX_FROM_PED_INDEX(horse)`, and for a found PERSCHAR `_IS_PERSISTENT_CHARACTER_VALID`, `_IS_PERSISTENT_CHARACTER_DEAD`, `_GET_PERSCHAR_PED_INDEX`. The handle of the deleted horse is not passed to any native afterwards.
+
+The getters only show the script-side view; whether the game's save still lists the horse is read in game (stable menu, save and reload).
+
+### Plan B (not built): let the game own the slots
+Needs: detect the player selling or giving up a horse in the game's stable menu, and snapshot the horse just before. No native or event for that is in the pinned DB (no stable-menu, sale or "horse removed from stable" event). Without it the only trigger is indirect: poll `GET_MOUNT_OWNED_BY_PLAYER` / `_GET_SADDLE_HORSE_FOR_PLAYER` and watch for the owned horse changing or vanishing, which cannot tell a sale from death, a lost horse or a mission swap, and by then the horse is gone so its look cannot be read. Retrieve as an unowned horse then needs the game's normal "stable a found horse" flow, which is reached by walking to the stable with a horse the game treats as the player's; no script native to start it was found.

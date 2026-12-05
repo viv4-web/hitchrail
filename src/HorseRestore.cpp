@@ -2,6 +2,7 @@
 
 #include "HorseInfo.h"
 #include "Log.h"
+#include "StableOps.h"
 #include "Storage.h"
 #include "natives/natives.h"
 
@@ -111,6 +112,10 @@ bool busy() { return g_phase == Phase::Loading; }
 bool start(const storage::HorseRecord& record, std::string& why) {
     if (g_phase == Phase::Loading) {
         why = "Another horse is being brought out";
+        return false;
+    }
+    if (!StableOps::testBuildAllowed(why)) {
+        HR_INFO("Retrieve refused: %s", why.c_str());
         return false;
     }
     unsigned model = 0;

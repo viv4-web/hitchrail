@@ -5,6 +5,8 @@
 
 #include <cstdio>
 #include <cstring>
+#include <string>
+#include <vector>
 
 using namespace hr;
 
@@ -50,6 +52,24 @@ int main() {
     CHECK(horse::dateOnly("2026-12-03T22:15:00Z") == "2026-12-03");
     CHECK(horse::dateOnly("bad") == "bad");
     CHECK(horse::makeId("20261203T221500Z", 0xABCu) == "h-20261203T221500Z-00000abc");
+
+    // Fingerprint: order and hash case do not matter; model, outfit, gender and components do.
+    {
+        const std::vector<std::string> a = {"0xAAAA0001", "0xBBBB0002", "0x0000CCCC"};
+        const std::vector<std::string> shuffled = {"0x0000cccc", "0XAAAA0001", "0xbbbb0002"};
+        const std::string f = horse::fingerprint("0x2FD9844A", "0x11111111", true, a);
+        CHECK(f == horse::fingerprint("0x2fd9844a", "0x11111111", true, shuffled));
+        CHECK(f == "0x2FD9844A|0x11111111|M|0x0000CCCC,0xAAAA0001,0xBBBB0002");
+        CHECK(f != horse::fingerprint("0xC8DA3400", "0x11111111", true, a));
+        CHECK(f != horse::fingerprint("0x2FD9844A", "0x22222222", true, a));
+        CHECK(f != horse::fingerprint("0x2FD9844A", "0x11111111", false, a));
+        CHECK(f != horse::fingerprint("0x2FD9844A", "0x11111111", true, {"0xAAAA0001", "0xBBBB0002"}));
+        CHECK(f != horse::fingerprint("0x2FD9844A", "0x11111111", true, {"0xAAAA0001", "0xBBBB0002", "0x0000CCCD"}));
+        CHECK(horse::fingerprint("0x2FD9844A", "", true, {}) == "0x2FD9844A||M|");
+        CHECK(horse::fingerprintId(f) == horse::fingerprintId(horse::fingerprint("0x2fd9844a", "0x11111111", true, shuffled)));
+        CHECK(horse::fingerprintId(f) != horse::fingerprintId(horse::fingerprint("0x2FD9844A", "0x22222222", true, a)));
+        CHECK(horse::fingerprintId(f).size() == 16);
+    }
 
     if (g_failed) {
         std::printf("%d check(s) failed\n", g_failed);

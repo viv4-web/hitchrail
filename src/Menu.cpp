@@ -6,6 +6,7 @@
 #include "HorseRestore.h"
 #include "HorseSnapshot.h"
 #include "Layout.h"
+#include "ReleaseProbe.h"
 #include "MenuScene.h"
 #include "TextMarkup.h"
 #include "Limits.h"
@@ -583,6 +584,7 @@ void step() {
 
     // A retrieval that is running, or that has just finished.
     HorseRestore::tick();
+    ReleaseProbe::tick();
     bool retrieveOk = false;
     std::string retrieveMsg;
     if (HorseRestore::takeResult(retrieveOk, retrieveMsg)) notice(retrieveMsg);
