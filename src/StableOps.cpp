@@ -227,20 +227,23 @@ void finishStore() {
         return;
     }
     stampPositions(g_job.recordId, g_job.horse);
+    // A reused record is marked "stored" BEFORE the delete, so "stored" is only said when the saved record says stored and the horse is gone.
+    if (g_job.reuse && !setState(g_job.recordId, rotation::kStateStored)) {
+        rollback("the record could not be marked stored");
+        return;
+    }
     logTempSlot("before the delete", g_job.horse);
     HorseSnapshot::removeFromWorld(g_job.horse);
     const bool gone = !ENTITY::DOES_ENTITY_EXIST(g_job.horse);
     const rotation::StoreEnd end = rotation::storeEnd(Storage::find(g_job.recordId) != nullptr, gone);
     if (end != rotation::StoreEnd::Stored) {
+        if (g_job.reuse) setState(g_job.recordId, rotation::kStateOut);  // the horse is still in the world: the record says out again
         rollback(rotation::storeEndFailure(end));
         return;
     }
     logTempSlot("after the delete", g_job.horse);
+    if (g_job.reuse) g_out.erase(g_job.recordId);
     HR_INFO("Store: '%s' stored at Hitchrail (record '%s', record saved, horse gone)", g_job.name.c_str(), g_job.recordId.c_str());
-    if (g_job.reuse) {
-        g_out.erase(g_job.recordId);
-        if (!setState(g_job.recordId, rotation::kStateStored)) HR_WARN("Store: could not mark '%s' stored; it is reset to stored at the next check", g_job.recordId.c_str());
-    }
     notify(g_job.name + " stored at Hitchrail");
     g_job = Job{};
 }
