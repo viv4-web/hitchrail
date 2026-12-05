@@ -56,6 +56,7 @@ void finish(bool ok, const std::string& msg) {
     g_ok = ok;
     g_msg = msg;
     g_resultPending = true;
+    if (g_s.horse != 0 && ENTITY::DOES_ENTITY_EXIST(g_s.horse)) ENTITY::RESET_ENTITY_ALPHA(g_s.horse);  // never leave a horse invisible
     if (g_model) STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED(g_model);
     if (ok) HR_INFO("Take out: done. %s", msg.c_str());
     else HR_WARN("Take out: failed, record kept. %s", msg.c_str());
@@ -83,7 +84,7 @@ void logGetters(const char* when, Ped horse) {
     const bool goal = temp == horse && ownerOfMount == 255 && animalOwner == me;
     HR_INFO("take out: getters %s: horse=%d saddle=%d active=%d temp=%d owned=%d owner-of-mount=%d animal-owner=%d (player ped %d) -> %s", when, horse, saddle,
             active, temp, owned, ownerOfMount, animalOwner, me, goal ? "GOAL (as a real former horse)" : "not the former-horse state");
-    if (saddle == horse || owned == horse || ownerOfMount == player)
+    if (saddle == horse || owned == horse)  // owner-of-mount == player id 0 is ambiguous, so it is not used here
         HR_WARN("take out: the game may treat this horse as an OWNED slot (saddle=%d owned=%d owner-of-mount=%d)", saddle, owned, ownerOfMount);
 }
 
@@ -250,6 +251,10 @@ void settleTick() {
         HR_INFO("take out: temp horse is %d, asking again: SET_PED_AS_TEMP_PLAYER_HORSE -> %d (attempt %d)", PLAYER::_GET_TEMP_PLAYER_HORSE(player), r, g_s.tempAttempts);
     }
     matchStep();
+    if (t >= 10000 && g_s.mphase >= 1 && g_s.mphase < 3 && g_s.bestPreset >= 0 && g_s.bestPreset != g_s.appliedPreset) {
+        equipPreset(g_s.bestPreset);  // the time cap hit mid-search: keep the best preset found so far
+        HR_WARN("take out: look matching hit the 10 s cap, applied the best preset %d (score %d, was %d)", g_s.bestPreset, g_s.bestScore, g_s.initScore);
+    }
     if (t < kSettleMs || g_s.mphase < 4) {
         if (t < 10000) return;  // the look matching gets up to 10 s
     }

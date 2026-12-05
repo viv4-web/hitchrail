@@ -63,7 +63,7 @@ A *virtual stable*: Hitchrail stores only *temporary* horses (the rotation flow 
 
 ```json
 { "schema": 2, "horses": [ { "id": "", "name": "", "model": "0x...", "gender": 0,
-  "components": ["0x..."], "bond": { "level": 0, "xp": 0 }, "stats": {}, "storedAt": "ISO 8601 UTC" } ] }
+  "components": ["0x..."], "assets": ["0xDRAWABLE|0xALBEDO|0xNORMAL|0xMATERIAL|0xPALETTE|t0,t1,t2"], "bond": { "level": 0, "xp": 0 }, "stats": {}, "storedAt": "ISO 8601 UTC" } ] }
 ```
 
 - Fields this build does not know (top level and per horse) are kept and written back, so a newer writer's data survives a re-save. Known fields of the wrong type make the file unusable (backup tried, file never overwritten). Sub-fields of `bond` other than `level` and `xp` are not kept.
