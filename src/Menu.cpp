@@ -5,13 +5,13 @@
 #include "HorseInfo.h"
 #include "HorseLog.h"
 #include "HorseRestore.h"
-#include "HorseSnapshot.h"
 #include "Layout.h"
-#include "ReleaseProbe.h"
 #include "MenuScene.h"
 #include "TextMarkup.h"
 #include "Limits.h"
 #include "Profile.h"
+#include "Rotation.h"
+#include "StoryGate.h"
 #include "Log.h"
 #include "ScriptHook.h"
 #include "StableOps.h"
@@ -41,11 +41,22 @@ constexpr Hash kLeft = 0xA65EBAB4;    // INPUT_FRONTEND_LEFT    Arrow Left  / D-
 constexpr Hash kRight = 0xDEB34313;   // INPUT_FRONTEND_RIGHT   Arrow Right / D-pad right
 constexpr Hash kPauseAlt = 0x4A903C11;  // INPUT_FRONTEND_PAUSE_ALTERNATE  Esc
 
-enum Item { StoreHorse, StoredHorses, Settings, LogHorses, Close };
-constexpr int ItemCount = 5;
+enum Item { StoreHorse, StoredHorses, Locked, Settings, LogHorses, ClearHorses, Close };
+constexpr int ItemCount = 7;
 
-// LogHorses (0.1.0-log1) is only listed at log level Debug; the rows shown are the items without the hidden one.
-bool itemVisible(int item) { return item != LogHorses || config().logLevel == log::Level::Debug; }
+// Hidden rows: the two horse items while the story gate is closed (Locked takes their place), and the Debug tools
+// (Log nearby horses, Clear stored horses) unless the log level is Debug. The rows shown are the visible items.
+bool itemVisible(int item) {
+    const bool locked = StoryGate::locked();
+    switch (item) {
+        case StoreHorse:
+        case StoredHorses: return !locked;
+        case Locked: return locked;
+        case LogHorses:
+        case ClearHorses: return config().logLevel == log::Level::Debug;
+        default: return true;
+    }
+}
 int rowCount() {
     int n = 0;
     for (int i = 0; i < ItemCount; ++i) n += itemVisible(i) ? 1 : 0;
@@ -58,8 +69,21 @@ int itemAtRow(int row) {
 }
 
 // Settings submenu rows.
-enum Setting { SetProfile, SetRadius, SetMaxHorses, SetMenuKey, SetPrompt, SetLogLevel };
-constexpr int SettingCount = 6;
+enum Setting { SetProfile, SetRadius, SetMaxHorses, SetMenuKey, SetPrompt, SetAutoStore, SetLogLevel, SetIgnoreGate };
+constexpr int SettingCount = 8;
+Config g_edit;  // working copy while the Settings screen is open
+// "Ignore story gate" is a Debug-only row: shown while the log level being edited is Debug.
+bool settingVisible(int s) { return s != SetIgnoreGate || g_edit.logLevel == log::Level::Debug; }
+int settingRows() {
+    int n = 0;
+    for (int i = 0; i < SettingCount; ++i) n += settingVisible(i) ? 1 : 0;
+    return n;
+}
+int settingAtRow(int row) {
+    for (int i = 0, r = 0; i < SettingCount; ++i)
+        if (settingVisible(i) && r++ == row) return i;
+    return SetProfile;
+}
 
 // Profile row: the existing profiles (slugs) and, if there is room, "New profile..." as the last choice.
 std::vector<std::string> g_profList;
@@ -68,16 +92,12 @@ bool profileCanCreate() { return static_cast<int>(g_profList.size()) < limits::k
 int profileChoices() { return static_cast<int>(g_profList.size()) + (profileCanCreate() ? 1 : 0); }
 bool profileIsNew() { return g_profIdx >= static_cast<int>(g_profList.size()); }
 enum class Screen { Main, Settings, Stored, Detail, Confirm };
-enum class ConfirmKind { Release, Swap };
+enum class ConfirmKind { Clear };
 Screen g_screenId = Screen::Main;
 int g_settingSel = 0;
 int g_storedSel = 0, g_detailSel = 0, g_confirmSel = 0;
 std::string g_curId;                    // the stored horse the Detail / Confirm screens are about
-ConfirmKind g_confirmKind = ConfirmKind::Release;
-StableOps::Outcome g_pendingStore;      // Store's second half runs one frame after its notice was drawn
-bool g_hasPendingStore = false;
-std::string g_afterStoreRetrieve;       // Swap: retrieve this record once the current horse is stored
-Config g_edit;  // working copy while the Settings screen is open
+ConfirmKind g_confirmKind = ConfirmKind::Clear;
 
 bool g_open = false;
 int g_selected = 0;
@@ -251,26 +271,52 @@ void closeMenu(const char* why) {
 
 std::string itemLabel(int item) {
     switch (item) {
-        case StoreHorse: return "Store current horse";
+        case StoreHorse: return "Store at Hitchrail";
         case StoredHorses: return "Stored horses (" + std::to_string(Storage::count()) + " of " + std::to_string(config().maxHorses) + ")";
+        case Locked: return rotation::storyLockedText();
         case Settings: return "Settings";
         case LogHorses: return "Log nearby horses";
+        case ClearHorses: return "Clear stored horses";
         case Close: return "Close";
     }
     return "";
 }
 
+void openConfirm(ConfirmKind kind) {
+    g_confirmKind = kind;
+    g_confirmSel = 0;  // "No" first, so a stray Enter never deletes anything
+    g_screenId = Screen::Confirm;
+}
+
+// Store at Hitchrail, from the menu or the prompt: the horse the player just took the saddle off, within 15 m.
+// Returns true when the store started (the horse then walks to the stablehand and fades).
+bool storeAtHitchrail() {
+    std::string why;
+    if (!StableOps::gateAllows(why)) {
+        notice(why);
+        return false;
+    }
+    const StableOps::Target t = StableOps::findTarget();
+    if (!t.ok) {
+        notice(t.message);
+        return false;
+    }
+    std::string msg;
+    if (!StableOps::beginStore(t.horse, true, msg)) {
+        notice(msg);
+        return false;
+    }
+    return true;  // "<breed> stored at Hitchrail" is shown when the horse is gone
+}
+
 void activate(int item) {
     switch (item) {
-        case StoreHorse: {
-            StableOps::Outcome o = StableOps::store();
-            notice(o.message);  // "<name> stored", or why not. The horse leaves the world next frame (see step()).
-            if (o.ok) {
-                g_pendingStore = o;
-                g_hasPendingStore = true;
-            }
+        case StoreHorse:
+            if (storeAtHitchrail()) closeMenu("store");
             break;
-        }
+        case Locked:
+            notice(rotation::storyLockedText());
+            break;
         case Settings:
             g_edit = config();
             g_profList = Storage::listProfiles();
@@ -294,6 +340,10 @@ void activate(int item) {
             HorseLog::logNearby("menu item");
             notice("Horses written to Hitchrail.log");
             break;
+        case ClearHorses:
+            if (Storage::count() == 0) notice("Nothing to clear");
+            else openConfirm(ConfirmKind::Clear);
+            break;
         case Close:
             closeMenu("Close selected");
             break;
@@ -302,10 +352,12 @@ void activate(int item) {
 
 const char* itemDescription(int item) {
     switch (item) {
-        case StoreHorse: return "Store your horse (within 10 m).";
-        case StoredHorses: return "See your stored horses.";
+        case StoreHorse: return "Store the horse you just took your saddle off.";
+        case StoredHorses: return "See your stored horses and take them out.";
+        case Locked: return "The game's stables open later in the story.";
         case Settings: return "Change how Hitchrail works.";
-        case LogHorses: return "Test build: write every horse getter within 15 m to Hitchrail.log.";
+        case LogHorses: return "Debug: write every horse getter within 15 m to Hitchrail.log.";
+        case ClearHorses: return "Debug: delete every stored horse of this profile.";
         case Close: return "Close this menu.";
     }
     return "";
@@ -323,8 +375,10 @@ std::string settingLabel(int s) {
         case SetRadius: return "Stable radius";
         case SetMaxHorses: return "Max stored horses";
         case SetMenuKey: return "Menu key";
-        case SetPrompt: return "Stablehand prompt";
+        case SetPrompt: return "Stablehand prompts";
+        case SetAutoStore: return "Auto-store";
         case SetLogLevel: return "Log level";
+        case SetIgnoreGate: return "Ignore story gate";
     }
     return "";
 }
@@ -339,6 +393,8 @@ std::string settingValue(int s) {
         case SetMaxHorses: return std::to_string(g_edit.maxHorses);
         case SetMenuKey: return keyName(g_edit.menuKey);
         case SetPrompt: return g_edit.showPrompt ? "On" : "Off";
+        case SetAutoStore: return g_edit.autoStore ? "On" : "Off";
+        case SetIgnoreGate: return g_edit.ignoreStoryGate ? "On" : "Off";
         case SetLogLevel: return kLevelNames[static_cast<int>(g_edit.logLevel)];
     }
     return "";
@@ -350,8 +406,10 @@ const char* settingDescription(int s) {
         case SetRadius: return "How close to a stable you must be.";
         case SetMaxHorses: return "How many horses your stable keeps.";
         case SetMenuKey: return "Key that opens this menu.";
-        case SetPrompt: return "Show the Hitchrail stable prompt.";
+        case SetPrompt: return "Show the prompts at the stablehand.";
+        case SetAutoStore: return "Store a horse you took your saddle off when you leave it.";
         case SetLogLevel: return "How much Hitchrail.log records.";
+        case SetIgnoreGate: return "Debug: use Hitchrail before the stables open.";
     }
     return "";
 }
@@ -382,19 +440,24 @@ void changeSetting(int s, int dir) {
             break;
         }
         case SetPrompt: g_edit.showPrompt = !g_edit.showPrompt; break;
-        case SetLogLevel: g_edit.logLevel = static_cast<log::Level>((static_cast<int>(g_edit.logLevel) + dir + 4) % 4); break;
+        case SetAutoStore: g_edit.autoStore = !g_edit.autoStore; break;
+        case SetIgnoreGate: g_edit.ignoreStoryGate = !g_edit.ignoreStoryGate; break;
+        case SetLogLevel:
+            g_edit.logLevel = static_cast<log::Level>((static_cast<int>(g_edit.logLevel) + dir + 4) % 4);
+            if (g_settingSel >= settingRows()) g_settingSel = settingRows() - 1;  // the Debug-only row may have gone
+            break;
     }
 }
 
 // ---- Stored horses, Detail, Confirm ---------------------------------------------------------------------
 
-constexpr int kDetailRows = 3;  // Retrieve, Release, Back
+constexpr int kDetailRows = 2;  // Take out, Back
 
-// Start bringing a stored horse out and close the menu so the player sees it arrive.
-void beginRetrieve(const std::string& id) {
+// Start taking a stored horse out and close the menu so the player sees it arrive.
+void beginTakeOut(const std::string& id) {
     const storage::HorseRecord* r = Storage::find(id);
     if (!r) {
-        notice("That horse is no longer in the stable");
+        notice("That horse is no longer stored");
         return;
     }
     const std::string name = r->name;
@@ -403,54 +466,28 @@ void beginRetrieve(const std::string& id) {
         notice(why);
         return;
     }
-    closeMenu("retrieve");
-    notice("Bringing out " + name + "...");
-}
-
-void openConfirm(ConfirmKind kind) {
-    g_confirmKind = kind;
-    g_confirmSel = 0;  // "No" first, so a stray Enter never deletes anything
-    g_screenId = Screen::Confirm;
+    closeMenu("take out");
+    notice("Taking out " + name + "...");
 }
 
 void activateDetail(int row) {
     switch (row) {
-        case 0:  // Retrieve
-            if (HorseRestore::busy()) notice("A horse is already being brought out");
-            else if (HorseSnapshot::horseIsOut()) openConfirm(ConfirmKind::Swap);  // the stable already has your horse out
-            else beginRetrieve(g_curId);
+        case 0:
+            if (HorseRestore::busy()) notice("A horse is already being taken out");
+            else beginTakeOut(g_curId);
             break;
-        case 1: openConfirm(ConfirmKind::Release); break;
         default: g_screenId = Screen::Stored; break;
     }
 }
 
 void activateConfirm(int row) {
-    const bool yes = row == 1;
-    if (!yes) {
-        g_screenId = Screen::Detail;
+    if (row != 1) {
+        g_screenId = Screen::Main;
         return;
     }
-    if (g_confirmKind == ConfirmKind::Release) {
-        std::string msg;
-        StableOps::release(g_curId, msg);
-        notice(msg);
-        g_screenId = Storage::count() == 0 ? Screen::Main : Screen::Stored;
-        if (g_storedSel >= static_cast<int>(Storage::count())) g_storedSel = static_cast<int>(Storage::count()) - 1;
-        if (g_storedSel < 0) g_storedSel = 0;
-    } else {
-        // Swap: store the horse that is out, then (next frame, once it is gone) retrieve the chosen one.
-        StableOps::Outcome o = StableOps::store();
-        notice(o.message);
-        if (!o.ok) {
-            g_screenId = Screen::Detail;
-            return;
-        }
-        g_pendingStore = o;
-        g_hasPendingStore = true;
-        g_afterStoreRetrieve = g_curId;
-        closeMenu("swap");
-    }
+    const int n = StableOps::clearAll();
+    notice(std::to_string(n) + " stored horse(s) cleared");
+    g_screenId = Screen::Main;
 }
 
 void saveSettings() {
@@ -473,8 +510,9 @@ void saveSettings() {
     }
     setConfig(g_edit);
     log::setLevel(g_edit.logLevel);
-    HR_INFO("Settings saved: MenuKey=%s StableRadius=%.0f MaxStoredHorses=%d ShowPrompt=%d Profile='%s' LogLevel=%s", keyName(g_edit.menuKey).c_str(),
-            g_edit.stableRadius, g_edit.maxHorses, g_edit.showPrompt ? 1 : 0, g_edit.profile.c_str(), kLevelNames[static_cast<int>(g_edit.logLevel)]);
+    HR_INFO("Settings saved: MenuKey=%s StableRadius=%.0f MaxStoredHorses=%d ShowPrompt=%d AutoStore=%d IgnoreStoryGate=%d Profile='%s' LogLevel=%s", keyName(g_edit.menuKey).c_str(),
+            g_edit.stableRadius, g_edit.maxHorses, g_edit.showPrompt ? 1 : 0, g_edit.autoStore ? 1 : 0, g_edit.ignoreStoryGate ? 1 : 0, g_edit.profile.c_str(),
+            kLevelNames[static_cast<int>(g_edit.logLevel)]);
 
     std::string msg = keyChanged ? "Saved. Menu key is now " + keyName(g_edit.menuKey) : "Settings saved";
     if (switching) {
@@ -527,9 +565,9 @@ void drawMenu() {
     switch (g_screenId) {
         case Screen::Settings:
             m.subtitle = "Settings";
-            for (int i = 0; i < SettingCount; ++i) m.rows.push_back({settingLabel(i), settingValue(i), true});
+            for (int r = 0; r < settingRows(); ++r) m.rows.push_back({settingLabel(settingAtRow(r)), settingValue(settingAtRow(r)), true});
             m.selected = g_settingSel;
-            m.description = settingDescription(g_settingSel);
+            m.description = settingDescription(settingAtRow(g_settingSel));
             m.hints = {{g_usingPad ? "B" : "Esc", "Cancel"}, {g_usingPad ? "A" : "Enter", "Save"}, {g_usingPad ? "D-pad" : "Left/Right", "Change"}};
             break;
         case Screen::Stored: {
@@ -537,34 +575,28 @@ void drawMenu() {
             m.subtitle = "Stored horses " + std::to_string(n == 0 ? 0 : g_storedSel + 1) + " of " + std::to_string(n);
             const int first = scene::firstVisible(n, g_storedSel);
             for (int i = first; i < n && i < first + scene::kMaxRows; ++i)
-                m.rows.push_back({horses[i].name, horse::dateOnly(horses[i].storedAt), true, false});
+                m.rows.push_back({horses[i].name, StableOps::isOut(horses[i].id) ? std::string("out") : horse::dateOnly(horses[i].storedAt), true, false});
             m.selected = g_storedSel - first;
             if (g_storedSel < n) {
                 unsigned mh = 0;
                 horse::parseHash(horses[g_storedSel].model, mh);
-                m.description = horse::label(mh) + ", stored " + horse::dateOnly(horses[g_storedSel].storedAt);
+                m.description = horse::label(mh) + (StableOps::isOut(horses[g_storedSel].id) ? ", out now" : ", stored " + horse::dateOnly(horses[g_storedSel].storedAt));
             }
             m.hints = hintsBackSelect();
             break;
         }
         case Screen::Detail:
             m.subtitle = cur ? cur->name : "Stored horse";
-            m.rows = {{"Retrieve", "", true, false}, {"Release", "", true, false}, {"Back", "", true, false}};
+            m.rows = {{"Take out", "", true, false}, {"Back", "", true, false}};
             m.selected = g_detailSel;
-            m.description = g_detailSel == 0 ? "Bring " + (cur ? cur->name : std::string("it")) + " out next to you."
-                          : g_detailSel == 1 ? "Delete this horse for good." : (cur ? horse::label(model) + ", stored " + horse::dateOnly(cur->storedAt) : std::string());
+            m.description = g_detailSel == 0 ? (cur && StableOps::isOut(cur->id) ? "Already out. Saddle it, or it returns when it is gone." : "Bring " + (cur ? cur->name : std::string("it")) + " out next to the stablehand.")
+                          : (cur ? horse::label(model) + ", stored " + horse::dateOnly(cur->storedAt) : std::string());
             m.hints = hintsBackSelect();
             break;
         case Screen::Confirm:
-            if (g_confirmKind == ConfirmKind::Release) {
-                m.subtitle = "Release " + (cur ? cur->name : std::string("this horse")) + "?";
-                m.rows = {{"No, keep it", "", true, false}, {"Yes, release it", "", true, false}};
-                m.description = "Releasing deletes the horse for good.";
-            } else {
-                m.subtitle = "Swap horses?";
-                m.rows = {{"No, keep my horse", "", true, false}, {"Yes, swap", "", true, false}};
-                m.description = "Your horse is stored first, then " + (cur ? cur->name : std::string("the other horse")) + " comes out.";
-            }
+            m.subtitle = "Clear stored horses?";
+            m.rows = {{"No, keep them", "", true, false}, {"Yes, clear them", "", true, false}};
+            m.description = "Deletes every stored horse of this profile.";
             m.selected = g_confirmSel;
             m.hints = hintsBackSelect();
             break;
@@ -611,26 +643,16 @@ void step() {
     }
     HorseLog::tick();
 
-    // A retrieval that is running, or that has just finished.
-    HorseRestore::tick();
-    ReleaseProbe::tick();
-    bool retrieveOk = false;
-    std::string retrieveMsg;
-    if (HorseRestore::takeResult(retrieveOk, retrieveMsg)) notice(retrieveMsg);
+    StoryGate::tick();
 
-    // Store's second half: the record is written and "<name> stored" has been on screen for a frame, now the horse goes.
-    if (g_hasPendingStore) {
-        g_hasPendingStore = false;
-        const StableOps::Outcome done = StableOps::completeStore(g_pendingStore);
-        if (!done.ok) {
-            notice(done.message);
-            g_afterStoreRetrieve.clear();
-        } else if (!g_afterStoreRetrieve.empty()) {
-            const std::string id = g_afterStoreRetrieve;
-            g_afterStoreRetrieve.clear();
-            beginRetrieve(id);
-        }
-    }
+    // A take-out that is running, or that has just finished; the store phases, the "out" upkeep and the auto-store.
+    HorseRestore::tick();
+    StableOps::tick();
+    bool takeOutOk = false;
+    std::string takeOutMsg;
+    if (HorseRestore::takeResult(takeOutOk, takeOutMsg)) notice(takeOutMsg);
+    std::string stableNotice;
+    while (StableOps::takeNotice(stableNotice)) notice(stableNotice);
 
     if (g_open) {
         const Context::State& ctx = Context::update(cfg.stableRadius);
@@ -646,7 +668,7 @@ void step() {
             int* selp = &g_selected;
             int count = rowCount();
             switch (g_screenId) {
-                case Screen::Settings: selp = &g_settingSel; count = SettingCount; break;
+                case Screen::Settings: selp = &g_settingSel; count = settingRows(); break;
                 case Screen::Stored: selp = &g_storedSel; count = static_cast<int>(Storage::count()); break;
                 case Screen::Detail: selp = &g_detailSel; count = kDetailRows; break;
                 case Screen::Confirm: selp = &g_confirmSel; count = 2; break;
@@ -656,8 +678,8 @@ void step() {
             if (count > 0 && PAD::IS_DISABLED_CONTROL_JUST_PRESSED(0, kDown)) sel = (sel + 1) % count;
             if (count > 0 && PAD::IS_DISABLED_CONTROL_JUST_PRESSED(0, kUp)) sel = (sel + count - 1) % count;
             if (g_screenId == Screen::Settings) {
-                if (PAD::IS_DISABLED_CONTROL_JUST_PRESSED(0, kLeft)) changeSetting(g_settingSel, -1);
-                if (PAD::IS_DISABLED_CONTROL_JUST_PRESSED(0, kRight)) changeSetting(g_settingSel, +1);
+                if (PAD::IS_DISABLED_CONTROL_JUST_PRESSED(0, kLeft)) changeSetting(settingAtRow(g_settingSel), -1);
+                if (PAD::IS_DISABLED_CONTROL_JUST_PRESSED(0, kRight)) changeSetting(settingAtRow(g_settingSel), +1);
             }
             const bool escNow = gameHasFocus() && (GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0;
             const bool escPressed = escNow && !g_prevEsc;
@@ -688,13 +710,37 @@ void step() {
         }
         if (g_open) drawMenu();
     } else {
-        // Closed: keep the context log (Debug) running and drive the "Hitchrail stable" prompt.
+        // Closed: keep the context log (Debug) running and drive the stablehand prompts. "Store at Hitchrail" shows only
+        // when the horse the player just took the saddle off is within 15 m (re-checked four times a second).
         const Context::State& cs = Context::update(cfg.stableRadius);
-        const bool promptPressed = UiPrompt::tick(cs.reason == Context::Reason::Ok && cfg.showPrompt);
-        if (pressed || promptPressed) {
+        const bool deskOk = cs.atDesk && cfg.showPrompt && !StoryGate::locked();
+        static ULONGLONG lastEligible = 0;
+        static bool storeEligible = false;
+        if (deskOk && GetTickCount64() - lastEligible >= 250) {
+            lastEligible = GetTickCount64();
+            std::string why;
+            storeEligible = StableOps::gateAllows(why) && !StableOps::busy() && StableOps::findTarget().ok;
+        }
+        if (!deskOk) storeEligible = false;
+        const UiPrompt::Pressed pr = UiPrompt::tick(deskOk && storeEligible, deskOk);
+        if (pr.store) {
+            HR_INFO("Store prompt pressed");
+            storeAtHitchrail();
+        } else if (pr.list) {
+            HR_INFO("Stored horses prompt pressed");
+            if (Storage::count() == 0) {
+                notice("No horses stored yet");
+            } else {
+                g_open = true;
+                g_screenId = Screen::Stored;
+                g_storedSel = 0;
+                g_prevEsc = true;
+                UiPrompt::tick(false, false);
+            }
+        }
+        if (pressed) {
             const Context::State s = Context::evaluate(cfg.stableRadius);
-            HR_INFO("%s: context=%s, nearest stable %s at %.0f m, player at (%.2f, %.2f, %.2f)",
-                    promptPressed ? "Stable prompt pressed" : "Menu key pressed", Context::name(s.reason), s.nearestStable,
+            HR_INFO("Menu key pressed: context=%s, nearest stable %s at %.0f m, player at (%.2f, %.2f, %.2f)", Context::name(s.reason), s.nearestStable,
                     s.nearestDistance, s.x, s.y, s.z);
             if (s.reason == Context::Reason::Ok) {
                 g_open = true;
@@ -702,7 +748,7 @@ void step() {
                 g_selected = 0;
                 g_prevEsc = true;
                 HR_INFO("Menu opened (%llu stored horse(s))", static_cast<unsigned long long>(Storage::count()));
-                UiPrompt::tick(false);
+                UiPrompt::tick(false, false);
                 if (cfg.writeTestRecord) {
                     const bool ok = Storage::upsert(Storage::makeTestRecord());
                     notice(ok ? "Test record written (WriteTestRecord=1)" : Storage::full() ? "Stable is full, test record refused" : "Test record FAILED, see Hitchrail.log");

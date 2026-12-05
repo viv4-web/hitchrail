@@ -15,6 +15,8 @@ struct Config {
     int maxHorses = limits::kMaxHorsesDefault;    // limits::kMaxHorsesMin..Max
     std::string profile = limits::kDefaultProfile;  // active profile name, see Profile.h
     bool showPrompt = true;                  // the "Hitchrail stable" prompt
+    bool autoStore = true;                   // store a former saddle horse when the player is more than 50 m away from it
+    bool ignoreStoryGate = false;            // Debug only: ignore the "stables are not open yet" gate (testing)
     bool writeTestRecord = false;            // hidden debug flag, see docs/ARCHITECTURE.md
     bool plainMenu = false;                  // hidden: no game textures and no font tags, plain rectangles
     std::string fontTitle;                   // hidden, opt-in experiment (unverified): game font tag name; empty = plain default font, no markup
@@ -32,7 +34,7 @@ Config loadConfig();
 const Config& config();
 void setConfig(const Config& cfg);
 
-// Write the user-changeable settings (MenuKey, StableRadius, MaxStoredHorses, ShowPrompt, Profile, LogLevel) into
+// Write the user-changeable settings (MenuKey, StableRadius, MaxStoredHorses, ShowPrompt, AutoStore, IgnoreStoryGate, Profile, LogLevel) into
 // Hitchrail.ini atomically (temp file + replace), keeping comments and unknown keys. False on failure.
 bool saveConfig(const Config& cfg);
 

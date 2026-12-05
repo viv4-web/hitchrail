@@ -68,7 +68,7 @@ void logChanges(const Flags& f, const State& s) {
 // Look for the stable-hand ped within 40 m of the player. GET_PED_NEARBY_PEDS takes an array whose first slot
 // is its capacity and fills the following slots with ped handles (8-byte script slots). Not yet verified in
 // game: if it finds nothing the table is used, and the log says "table".
-bool findStablehand(Ped player, const Vector3& pos, float* ox, float* oy, float* oz) {
+bool findStablehand(Ped player, const Vector3& pos, float* ox, float* oy, float* oz, Ped* handle) {
     constexpr int kMax = 32;
     alignas(8) std::int64_t buf[kMax + 1] = {};
     buf[0] = kMax;
@@ -86,6 +86,7 @@ bool findStablehand(Ped player, const Vector3& pos, float* ox, float* oy, float*
         if (d < bestD) {
             bestD = d;
             *ox = c.x; *oy = c.y; *oz = c.z;
+            *handle = p;
             found = true;
         }
     }
@@ -168,7 +169,9 @@ State evaluate(float stableRadius) {
     // Near a known stable (150 m): look for the stable-hand ped itself and measure to it when found.
     if (best >= 0.0f && best <= 150.0f) {
         float px = 0, py = 0, pz = 0;
-        if (findStablehand(ped, pos, &px, &py, &pz)) {
+        Ped hand = 0;
+        if (findStablehand(ped, pos, &px, &py, &pz, &hand)) {
+            s.stablehand = hand;
             const float dx = pos.x - px, dy = pos.y - py;
             s.source = "stablehand";
             bx = px; by = py; bz = pz;
@@ -190,6 +193,7 @@ State evaluate(float stableRadius) {
     else if (!f.onFoot) s.reason = Reason::NotOnFoot;
     else if (!f.nearStable) s.reason = Reason::NotNearStable;
     else s.reason = Reason::Ok;
+    s.atDesk = s.reason == Reason::Ok && (s.stablehand != 0 ? best <= kDeskRange : f.nearStable);
 
     logChanges(f, s);
     if (g_logPeds) {

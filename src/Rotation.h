@@ -1,0 +1,192 @@
+#pragma once
+// The rules of the "rotation" model, with no game calls so they are unit-tested on the build host
+// (tests/rotation_test.cpp). Hitchrail stores only TEMPORARY horses: the one the player just took the saddle off
+// (the game's own owned horses are never touched). The game side (StableOps, HorseRestore) reads the facts and
+// asks this header what to do.
+//
+// Evidence (log1 captures, backup save, 2026-12-05): an owned saddle horse is _GET_SADDLE_HORSE_FOR_PLAYER, and the
+// moment the saddle moves to another horse the former horse becomes _GET_TEMP_PLAYER_HORSE. Stall and display copies
+// are neither. Stolen NPC horses are neither until ridden (a mounted stolen horse is briefly the temp horse while the
+// saddle is 0).
+
+#include "HorseInfo.h"
+
+#include <algorithm>
+#include <string>
+#include <vector>
+
+namespace hr::rotation {
+
+// ---- Ownership test -------------------------------------------------------------------------------------
+struct Facts {
+    int handle = 0;
+    int saddle = 0;       // _GET_SADDLE_HORSE_FOR_PLAYER
+    int temp = 0;         // _GET_TEMP_PLAYER_HORSE
+    bool exists = false;
+    bool alive = false;
+    int components = 0;   // _GET_NUM_COMPONENTS_IN_PED (0 for a moment while the saddle moves)
+};
+
+enum class Verdict { Ok, Saddled, NotFormer, NotReady };
+
+// Storable only if handle == temp horse AND handle != saddle horse AND it exists, is alive and has components.
+inline Verdict check(const Facts& f) {
+    if (f.handle != 0 && f.handle == f.saddle) return Verdict::Saddled;
+    if (f.handle == 0 || f.handle != f.temp) return Verdict::NotFormer;
+    if (!f.exists || !f.alive || f.components <= 0) return Verdict::NotReady;
+    return Verdict::Ok;
+}
+
+inline const char* refusalText(Verdict v) {
+    switch (v) {
+        case Verdict::Ok: return "";
+        case Verdict::Saddled: return "Move your saddle to another horse first.";
+        case Verdict::NotFormer: return "Only the horse you just took your saddle off can be stored.";
+        case Verdict::NotReady: return "That horse can't be stored right now.";
+    }
+    return "";
+}
+
+// ---- Saddle / tack ----------------------------------------------------------------------------------------
+// Shop categories of the saddle and tack components (log1: _GET_SHOP_ITEM_COMPONENT_CATEGORY): saddle, blanket, stirrups, bedroll-type gear.
+inline constexpr unsigned kTackCategories[] = {0xEFB31921, 0xBAA7E618, 0x17CEB41A, 0x80451C25};
+// The component hashes that carried those categories in the log1 captures. Old records (stored before categories were
+// read) have no categories, so these are dropped by hash. 0xC76C46D9 appeared twice on the horse.
+inline constexpr unsigned kKnownTackComponents[] = {0x18BB6B30, 0xC76C46D9, 0x41D52CD8, 0xC019F804};
+
+inline bool isTackCategory(unsigned cat) {
+    for (unsigned c : kTackCategories)
+        if (c == cat) return true;
+    return false;
+}
+inline bool isKnownTackComponent(unsigned hash) {
+    for (unsigned c : kKnownTackComponents)
+        if (c == hash) return true;
+    return false;
+}
+
+// Components that are not saddle or tack, as "0x........" text. `withCategory` pairs a component hash with its shop
+// category (0 when unknown). Empty hashes are dropped.
+inline std::vector<std::string> nonTack(const std::vector<std::pair<unsigned, unsigned>>& withCategory) {
+    std::vector<std::string> out;
+    for (const auto& [hash, cat] : withCategory)
+        if (hash != 0 && !isTackCategory(cat) && !isKnownTackComponent(hash)) out.push_back(horse::hashString(hash));
+    return out;
+}
+
+// Same for stored text: drops the known tack hashes, keeps anything that is not a hash.
+inline std::vector<std::string> nonTackText(const std::vector<std::string>& components) {
+    std::vector<std::string> out;
+    for (const std::string& c : components) {
+        unsigned h = 0;
+        if (horse::parseHash(c, h) && (h == 0 || isKnownTackComponent(h))) continue;
+        out.push_back(c);
+    }
+    return out;
+}
+
+// Identity for the no-duplicates check: model + gender + the sorted components that are not saddle or tack. Hashes
+// are parsed and re-printed ("0x2fd9844a" == "0X2FD9844A"). Two different horses of one breed with the same look have
+// the same fingerprint (a known false positive).
+inline std::string fingerprint(const std::string& model, bool male, const std::vector<std::string>& components) {
+    auto norm = [](const std::string& t) {
+        unsigned h = 0;
+        return horse::parseHash(t, h) ? horse::hashString(h) : t;
+    };
+    std::vector<std::string> c;
+    for (const std::string& x : nonTackText(components)) c.push_back(norm(x));
+    std::sort(c.begin(), c.end());
+    std::string out = norm(model) + "|" + (male ? "M" : "F") + "|";
+    for (size_t i = 0; i < c.size(); ++i) out += (i ? "," : "") + c[i];
+    return out;
+}
+
+// ---- "out" records ----------------------------------------------------------------------------------------
+inline constexpr const char* kStateStored = "stored";
+inline constexpr const char* kStateOut = "out";
+
+// A record is "out" from Take out until the horse becomes the saddle horse (record dropped: the game owns it now) or
+// disappears while still not saddled (record goes back to "stored"). The check runs about once a second; a horse
+// must be missing on kOutMisses checks in a row, so a streaming hiccup does not send it back.
+enum class OutAction { Keep, DropRecord, BackToStored };
+inline constexpr int kOutMisses = 2;
+
+struct OutTracker {
+    int handle = 0;
+    int misses = 0;
+};
+
+inline OutAction outStep(OutTracker& t, int saddle, bool exists) {
+    if (t.handle != 0 && t.handle == saddle) return OutAction::DropRecord;
+    if (exists) {
+        t.misses = 0;
+        return OutAction::Keep;
+    }
+    return ++t.misses >= kOutMisses ? OutAction::BackToStored : OutAction::Keep;
+}
+
+// An "out" record with no tracked horse (a new session, or a profile switched back) cannot have a horse: stored again.
+inline bool outRecordIsOrphan(bool trackedHandle) { return !trackedHandle; }
+
+// ---- Auto-store ---------------------------------------------------------------------------------------------
+inline constexpr float kAutoStoreDistance = 50.0f;   // metres from the player
+inline constexpr unsigned kAutoGiveUpMs = 15000;       // a candidate that never passes the test is forgotten
+
+enum class AutoAction { None, Announce, Store, Forget };
+
+struct AutoState {
+    int lastSaddle = 0;       // the last non-zero saddle horse seen
+    int candidate = 0;        // the former saddle horse being watched
+    bool announced = false;
+    unsigned long long waitingSince = 0;  // ms, when the candidate first failed the test
+};
+
+// Feed the saddle horse every frame. When it changes from A to a different horse B, A becomes the candidate. Only
+// former saddle horses ever become candidates: a stolen horse that was never saddled does not.
+inline void autoOnSaddle(AutoState& s, int saddle) {
+    if (saddle == 0) return;  // briefly 0 while the saddle moves; keep lastSaddle
+    if (s.lastSaddle != 0 && s.lastSaddle != saddle) {
+        s.candidate = s.lastSaddle;
+        s.announced = false;
+        s.waitingSince = 0;
+    }
+    s.lastSaddle = saddle;
+}
+
+// Decide for the candidate. `enabled` includes the Debug gate, the Settings toggle and the story gate.
+inline AutoAction autoStep(AutoState& s, unsigned long long nowMs, bool enabled, bool exists, Verdict v, float distance) {
+    if (s.candidate == 0) return AutoAction::None;
+    if (!enabled || !exists || v == Verdict::Saddled) {
+        s.candidate = 0;
+        s.announced = false;
+        return AutoAction::Forget;
+    }
+    if (v != Verdict::Ok) {  // not the temp horse yet, or no components for a moment
+        if (s.waitingSince == 0) s.waitingSince = nowMs;
+        if (nowMs - s.waitingSince > kAutoGiveUpMs) {
+            s.candidate = 0;
+            s.announced = false;
+            return AutoAction::Forget;
+        }
+        return AutoAction::None;
+    }
+    s.waitingSince = 0;
+    if (!s.announced) {
+        s.announced = true;
+        return AutoAction::Announce;
+    }
+    return distance > kAutoStoreDistance ? AutoAction::Store : AutoAction::None;
+}
+
+// ---- Debug gate and story gate ---------------------------------------------------------------------------
+// Storing and taking out only work at log level Debug until the rotation flow is confirmed in game.
+inline bool debugGateOpen(bool debugLevel) { return debugLevel; }
+inline const char* debugGateMessage() { return "This test build needs log level Debug for storing and taking out horses"; }
+
+// The game's stables open in Chapter 2. Unknown means no reliable detector (see docs/NATIVES.md): not enforced.
+enum class Story { Unknown, Closed, Open };
+inline bool storyLocked(Story s, bool ignore) { return s == Story::Closed && !ignore; }
+inline const char* storyName(Story s) { return s == Story::Closed ? "closed" : s == Story::Open ? "open" : "unknown"; }
+inline const char* storyLockedText() { return "Stables aren't open yet"; }
+
+}  // namespace hr::rotation

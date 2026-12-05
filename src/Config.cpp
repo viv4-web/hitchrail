@@ -120,6 +120,11 @@ Config loadConfig() {
     if (prompt == "0" || prompt == "1") cfg.showPrompt = prompt == "1";
     else cfg.warnings.push_back("ShowPrompt '" + prompt + "' is not 0 or 1; using 1");
 
+    const std::string autoStore = readString(file, L"AutoStore", "1");
+    if (autoStore == "0" || autoStore == "1") cfg.autoStore = autoStore == "1";
+    else cfg.warnings.push_back("AutoStore '" + autoStore + "' is not 0 or 1; using 1");
+    cfg.ignoreStoryGate = readString(file, L"IgnoreStoryGate", "0") == "1";  // hidden: only used at log level Debug
+
     // Hidden debug flag, not in the default INI: writes one dummy record each time the menu opens.
     cfg.writeTestRecord = readString(file, L"WriteTestRecord", "0") == "1";
     // Hidden style switches, for tuning without a rebuild.
@@ -161,6 +166,8 @@ bool saveConfig(const Config& cfg) {
     text = ini::setKey(text, "General", "StableRadius", num);
     text = ini::setKey(text, "General", "MaxStoredHorses", std::to_string(cfg.maxHorses));
     text = ini::setKey(text, "General", "ShowPrompt", cfg.showPrompt ? "1" : "0");
+    text = ini::setKey(text, "General", "AutoStore", cfg.autoStore ? "1" : "0");
+    text = ini::setKey(text, "General", "IgnoreStoryGate", cfg.ignoreStoryGate ? "1" : "0");
     text = ini::setKey(text, "General", "Profile", cfg.profile);
     static const char* const kLevels[] = {"Error", "Warn", "Info", "Debug"};
     text = ini::setKey(text, "General", "LogLevel", kLevels[static_cast<int>(cfg.logLevel)]);

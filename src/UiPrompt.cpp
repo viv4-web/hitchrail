@@ -10,59 +10,75 @@ namespace hr::UiPrompt {
 
 namespace {
 
-constexpr Hash kControl = 0x3B24C470;  // INPUT_CONTEXT_B (F / B), femga/rdr3_discoveries Controls/README.md
-Prompt g_prompt = 0;
-bool g_created = false;
+struct One {
+    const char* text;
+    Hash control;
+    Prompt handle = 0;
+    bool created = false;
+    bool shown = false;
+};
+One g_store{"Store at Hitchrail", 0x3B24C470};  // INPUT_CONTEXT_B
+One g_list{"Stored horses", 0xE3BF959B};        // INPUT_CONTEXT_X
 bool g_failed = false;
-bool g_shown = false;
 
 // Same hand-called VAR_STRING as the menu uses; the prompt copies the text, but keep it alive anyway.
 const char* varString(const char* text) {
-    static std::string keepText;
-    keepText = text;
+    static std::string keepText[2];
+    static int next = 0;
+    keepText[next % 2] = text;
+    const char* t = keepText[next++ % 2].c_str();
     sh::nativeInit(0xFA925AC00EB830B9ull);
     sh::nativePush64(sh::arg<int>(10));
     sh::nativePush64(sh::arg<const char*>("LITERAL_STRING"));
-    sh::nativePush64(sh::arg<const char*>(keepText.c_str()));
+    sh::nativePush64(sh::arg<const char*>(t));
     return sh::ret<const char*>(sh::nativeCall());
 }
 
-void create() {
-    g_prompt = HUD::_UI_PROMPT_REGISTER_BEGIN();
-    HUD::_UI_PROMPT_SET_CONTROL_ACTION(g_prompt, kControl);
-    HUD::_UI_PROMPT_SET_TEXT(g_prompt, varString("Hitchrail stable"));
-    HUD::_UI_PROMPT_SET_STANDARD_MODE(g_prompt, false);  // plain press, not hold; untested
-    HUD::_UI_PROMPT_SET_ENABLED(g_prompt, false);
-    HUD::_UI_PROMPT_SET_VISIBLE(g_prompt, false);
-    HUD::_UI_PROMPT_REGISTER_END(g_prompt);
-    g_created = true;
-    HR_INFO("Prompt: created \"Hitchrail stable\" (handle %d, control INPUT_CONTEXT_B)", g_prompt);
+void create(One& p) {
+    p.handle = HUD::_UI_PROMPT_REGISTER_BEGIN();
+    HUD::_UI_PROMPT_SET_CONTROL_ACTION(p.handle, p.control);
+    HUD::_UI_PROMPT_SET_TEXT(p.handle, varString(p.text));
+    HUD::_UI_PROMPT_SET_STANDARD_MODE(p.handle, false);  // plain press, not hold
+    HUD::_UI_PROMPT_SET_ENABLED(p.handle, false);
+    HUD::_UI_PROMPT_SET_VISIBLE(p.handle, false);
+    HUD::_UI_PROMPT_REGISTER_END(p.handle);
+    p.created = true;
+    HR_INFO("Prompt: created \"%s\" (handle %d, control 0x%08X)", p.text, p.handle, p.control);
+}
+
+bool update(One& p, bool visible) {
+    if (!p.created) create(p);
+    if (visible != p.shown) {
+        p.shown = visible;
+        HUD::_UI_PROMPT_SET_ENABLED(p.handle, visible);
+        HUD::_UI_PROMPT_SET_VISIBLE(p.handle, visible);
+        HR_DEBUG("Prompt \"%s\": %s", p.text, visible ? "shown" : "hidden");
+    }
+    return visible && HUD::_UI_PROMPT_IS_JUST_PRESSED(p.handle);
 }
 
 }  // namespace
 
-bool tick(bool visible) {
-    if (g_failed) return false;
+Pressed tick(bool showStore, bool showList) {
+    Pressed r;
+    if (g_failed) return r;
     try {
-        if (!g_created) create();
-        if (visible != g_shown) {
-            g_shown = visible;
-            HUD::_UI_PROMPT_SET_ENABLED(g_prompt, visible);
-            HUD::_UI_PROMPT_SET_VISIBLE(g_prompt, visible);
-            HR_DEBUG("Prompt: %s", visible ? "shown" : "hidden");
-        }
-        return visible && HUD::_UI_PROMPT_IS_JUST_PRESSED(g_prompt);
+        r.store = update(g_store, showStore);
+        r.list = update(g_list, showList);
     } catch (...) {
         g_failed = true;
-        HR_ERROR("Prompt: unexpected exception, the prompt is disabled until the game restarts");
-        return false;
+        HR_ERROR("Prompt: unexpected exception, the prompts are disabled until the game restarts");
+        r = Pressed{};
     }
+    return r;
 }
 
 void shutdown() {
-    if (!g_created) return;
-    HUD::_UI_PROMPT_DELETE(g_prompt);
-    g_created = false;
+    for (One* p : {&g_store, &g_list})
+        if (p->created) {
+            HUD::_UI_PROMPT_DELETE(p->handle);
+            p->created = false;
+        }
 }
 
 }  // namespace hr::UiPrompt

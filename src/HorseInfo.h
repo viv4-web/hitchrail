@@ -5,7 +5,6 @@
 #include "data/PedModels.h"
 
 #include <cstdio>
-#include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <string>
@@ -63,23 +62,6 @@ inline std::string label(unsigned hash) {
         out += c;
     }
     return out.empty() ? "Horse " + hashString(hash) : out;
-}
-
-// A horse's identity for the no-duplicates check: model + outfit + gender + the set of components. Hashes are
-// parsed and re-printed, so "0x2fd9844a" and "0X2FD9844A" are the same; components are sorted, so the order the
-// game lists them in does not matter. Text that is not a hash is kept as it is (still compared). Two different
-// horses of one breed with the same look and tack have the same fingerprint (a known false positive).
-inline std::string fingerprint(const std::string& model, const std::string& outfit, bool male, const std::vector<std::string>& components) {
-    auto norm = [](const std::string& t) {
-        unsigned h = 0;
-        return parseHash(t, h) ? hashString(h) : t;
-    };
-    std::vector<std::string> c;
-    for (const std::string& x : components) c.push_back(norm(x));
-    std::sort(c.begin(), c.end());
-    std::string out = norm(model) + "|" + norm(outfit) + "|" + (male ? "M" : "F") + "|";
-    for (size_t i = 0; i < c.size(); ++i) out += (i ? "," : "") + c[i];
-    return out;
 }
 
 // Short id for a fingerprint (FNV-1a 64, 16 hex digits), for log lines and the record's stats.fingerprint.

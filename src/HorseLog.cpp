@@ -89,14 +89,7 @@ void logBlock(Ped h, int no, const char* why) {
 
     const Player owner = PLAYER::_GET_PLAYER_OWNER_OF_MOUNT(h);
     const Ped animalOwner = PED::_GET_ACTIVE_ANIMAL_OWNER(h);
-    const int taming = PED::_GET_HORSE_TAMING_STATE(h);
-    HR_INFO("horselog: %s _GET_PLAYER_OWNER_OF_MOUNT=%d (0 is also player 0; no-owner value unknown) _GET_ACTIVE_ANIMAL_OWNER=%d (player ped %d) _GET_HORSE_TAMING_STATE=%d",
-            tag, owner, animalOwner, me, taming);
-
-    const PersChar pc = PERSCHAR::_GET_PERSCHAR_INDEX_FROM_PED_INDEX(h);
-    HR_INFO("horselog: %s PERSCHAR: _GET_PERSCHAR_INDEX_FROM_PED_INDEX=%d valid(%d)=%d dead(%d)=%d pedOf(%d)=%d | valid(0)=%d dead(0)=%d pedOf(0)=%d", tag, pc, pc,
-            PERSCHAR::_IS_PERSISTENT_CHARACTER_VALID(pc), pc, PERSCHAR::_IS_PERSISTENT_CHARACTER_DEAD(pc), pc, PERSCHAR::_GET_PERSCHAR_PED_INDEX(pc),
-            PERSCHAR::_IS_PERSISTENT_CHARACTER_VALID(0), PERSCHAR::_IS_PERSISTENT_CHARACTER_DEAD(0), PERSCHAR::_GET_PERSCHAR_PED_INDEX(0));
+    HR_INFO("horselog: %s _GET_PLAYER_OWNER_OF_MOUNT=%d (255 = no owner) _GET_ACTIVE_ANIMAL_OWNER=%d (player ped %d)", tag, owner, animalOwner, me);
 
     logComponents(h, tag);
     HR_INFO("horselog: ==== end %s ====", tag);
