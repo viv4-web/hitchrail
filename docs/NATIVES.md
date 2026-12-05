@@ -183,3 +183,7 @@ The getters only show the script-side view; whether the game's save still lists 
 
 ### Plan B (not built): let the game own the slots
 Needs: detect the player selling or giving up a horse in the game's stable menu, and snapshot the horse just before. No native or event for that is in the pinned DB (no stable-menu, sale or "horse removed from stable" event). Without it the only trigger is indirect: poll `GET_MOUNT_OWNED_BY_PLAYER` / `_GET_SADDLE_HORSE_FOR_PLAYER` and watch for the owned horse changing or vanishing, which cannot tell a sale from death, a lost horse or a mission swap, and by then the horse is gone so its look cannot be read. Retrieve as an unowned horse then needs the game's normal "stable a found horse" flow, which is reached by walking to the stable with a horse the game treats as the player's; no script native to start it was found.
+
+## 0.1.0-log1: ownership evidence (read-only)
+
+probe1 (Vivek, 2026-12-05) showed: for the saddled, owned Arabian White `_GET_TEMP_PLAYER_HORSE`=0, `GET_MOUNT_OWNED_BY_PLAYER`=0, `_GET_PLAYER_OWNER_OF_MOUNT`=0 (player id is also 0, so 0 is ambiguous), `_GET_PERSCHAR_INDEX_FROM_PED_INDEX`=0, and `_GET_CATEGORY_OF_COMPONENT_AT_INDEX(horse, i, 0)`=0 for all 12 components. So none of those separates owned from temporary yet. The `horselog:` blocks log the other candidates side by side for an owned, an unsaddled former and a stolen horse; the ownership test is chosen from those values. Stable-hand ped: `S_M_M_LiveryWorker_01`.

@@ -14,13 +14,13 @@
 // away the nearest stable is and prints the player's position, so wrong entries can be corrected.
 
 // Model of the stable-hand NPC in the Story Mode stables (Context also looks for this ped at runtime and
-// measures to it when found). Name U_M_M_BwmStablehand_01, hash 0xA27B73FE, from the PedHash list of
-// scripthookrdr2dotnet (Zlib) at commit 0c607f51f31d14786c4d6cdaa54f3dde59e2bdb6. Whether every town's
-// stable-hand uses this model is NOT YET VERIFIED IN GAME; the log says which source was used.
+// measures to it when found). Name S_M_M_LiveryWorker_01, hash 0x8649EF17, seen at Valentine near (-364, 796)
+// in the 2026-12-05 test (Vivek). The earlier guess U_M_M_BwmStablehand_01 (0xA27B73FE) was wrong. Whether every
+// town's stable-hand uses this model is NOT YET VERIFIED IN GAME; the log says which source was used.
 
 namespace hr::data {
 
-inline constexpr unsigned kStablehandModel = 0xA27B73FE;
+inline constexpr unsigned kStablehandModel = 0x8649EF17;
 
 struct StableSite {
     const char* name;

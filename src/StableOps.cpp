@@ -79,8 +79,8 @@ Outcome completeStore(const Outcome& stored) {
 }
 
 bool testBuildAllowed(std::string& message) {
-    if (config().logLevel == log::Level::Debug) return true;
-    message = "Test build: set the log level to Debug in Settings to store or retrieve horses";
+    // 0.1.0-log1 is a read-only logging build: Store and Take out are switched off (no store, no delete, no spawn).
+    message = "This test build only logs horses; Store and Retrieve are switched off";
     return false;
 }
 

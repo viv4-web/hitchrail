@@ -3,6 +3,7 @@
 #include "Config.h"
 #include "Context.h"
 #include "HorseInfo.h"
+#include "HorseLog.h"
 #include "HorseRestore.h"
 #include "HorseSnapshot.h"
 #include "Layout.h"
@@ -40,8 +41,21 @@ constexpr Hash kLeft = 0xA65EBAB4;    // INPUT_FRONTEND_LEFT    Arrow Left  / D-
 constexpr Hash kRight = 0xDEB34313;   // INPUT_FRONTEND_RIGHT   Arrow Right / D-pad right
 constexpr Hash kPauseAlt = 0x4A903C11;  // INPUT_FRONTEND_PAUSE_ALTERNATE  Esc
 
-enum Item { StoreHorse, StoredHorses, Settings, Close };
-constexpr int ItemCount = 4;
+enum Item { StoreHorse, StoredHorses, Settings, LogHorses, Close };
+constexpr int ItemCount = 5;
+
+// LogHorses (0.1.0-log1) is only listed at log level Debug; the rows shown are the items without the hidden one.
+bool itemVisible(int item) { return item != LogHorses || config().logLevel == log::Level::Debug; }
+int rowCount() {
+    int n = 0;
+    for (int i = 0; i < ItemCount; ++i) n += itemVisible(i) ? 1 : 0;
+    return n;
+}
+int itemAtRow(int row) {
+    for (int i = 0, r = 0; i < ItemCount; ++i)
+        if (itemVisible(i) && r++ == row) return i;
+    return Close;
+}
 
 // Settings submenu rows.
 enum Setting { SetProfile, SetRadius, SetMaxHorses, SetMenuKey, SetPrompt, SetLogLevel };
@@ -240,6 +254,7 @@ std::string itemLabel(int item) {
         case StoreHorse: return "Store current horse";
         case StoredHorses: return "Stored horses (" + std::to_string(Storage::count()) + " of " + std::to_string(config().maxHorses) + ")";
         case Settings: return "Settings";
+        case LogHorses: return "Log nearby horses";
         case Close: return "Close";
     }
     return "";
@@ -275,6 +290,10 @@ void activate(int item) {
                 HR_INFO("Menu: Stored horses opened (%llu)", static_cast<unsigned long long>(Storage::count()));
             }
             break;
+        case LogHorses:
+            HorseLog::logNearby("menu item");
+            notice("Horses written to Hitchrail.log");
+            break;
         case Close:
             closeMenu("Close selected");
             break;
@@ -286,6 +305,7 @@ const char* itemDescription(int item) {
         case StoreHorse: return "Store your horse (within 10 m).";
         case StoredHorses: return "See your stored horses.";
         case Settings: return "Change how Hitchrail works.";
+        case LogHorses: return "Test build: write every horse getter within 15 m to Hitchrail.log.";
         case Close: return "Close this menu.";
     }
     return "";
@@ -550,9 +570,10 @@ void drawMenu() {
             break;
         default:
             m.subtitle = "Horses - " + config().profile;
-            for (int i = 0; i < ItemCount; ++i) m.rows.push_back({itemLabel(i), "", itemEnabled(i)});
+            for (int r = 0; r < rowCount(); ++r) m.rows.push_back({itemLabel(itemAtRow(r)), "", itemEnabled(itemAtRow(r))});
+            if (g_selected >= rowCount()) g_selected = 0;
             m.selected = g_selected;
-            m.description = itemDescription(g_selected);
+            m.description = itemDescription(itemAtRow(g_selected));
             m.hints = hintsBackSelect();
             m.hints[0].label = "Close";
             break;
@@ -579,8 +600,16 @@ std::string refusal(const Context::State& s) {
 void step() {
     const Config& cfg = config();
     const bool keyNow = gameHasFocus() && (GetAsyncKeyState(cfg.menuKey) & 0x8000) != 0;
-    const bool pressed = keyNow && !g_prevKey;
+    const bool ctrl = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
+    const bool edge = keyNow && !g_prevKey;
     g_prevKey = keyNow;
+    const bool pressed = edge && !ctrl;
+    // Ctrl + menu key (log level Debug): write the horse blocks to the log from anywhere, mounted or not, near a stable or not.
+    if (edge && ctrl && cfg.logLevel == log::Level::Debug) {
+        HorseLog::logNearby("Ctrl+menu key");
+        notice("Horses written to Hitchrail.log");
+    }
+    HorseLog::tick();
 
     // A retrieval that is running, or that has just finished.
     HorseRestore::tick();
@@ -615,7 +644,7 @@ void step() {
             const Screen sc = g_screenId;
             if (sc == Screen::Stored && Storage::count() == 0) g_screenId = Screen::Main;  // emptied while open
             int* selp = &g_selected;
-            int count = ItemCount;
+            int count = rowCount();
             switch (g_screenId) {
                 case Screen::Settings: selp = &g_settingSel; count = SettingCount; break;
                 case Screen::Stored: selp = &g_storedSel; count = static_cast<int>(Storage::count()); break;
@@ -653,7 +682,7 @@ void step() {
                         break;
                     case Screen::Detail: activateDetail(g_detailSel); break;
                     case Screen::Confirm: activateConfirm(g_confirmSel); break;
-                    default: activate(g_selected); break;
+                    default: activate(itemAtRow(g_selected)); break;
                 }
             }
         }

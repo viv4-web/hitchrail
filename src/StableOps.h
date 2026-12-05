@@ -21,8 +21,7 @@ struct Outcome {
 Outcome store();
 Outcome completeStore(const Outcome& stored);
 
-// Store and Retrieve are test-only in this build (the release probe needs the Debug log, and a real save must not
-// be touched by accident): true at log level Debug, otherwise false with the reason in `message`.
+// 0.1.0-log1 is read-only: always false, with the reason in `message`. Store and Retrieve both check it first.
 bool testBuildAllowed(std::string& message);
 
 // Delete the record with this id (after the player confirmed). False with `message` if it cannot be saved.

@@ -4,6 +4,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [0.1.0-log1] - unreleased (read-only logging build)
+
+### Added
+- **Horse logging (Debug log level only):** menu item "Log nearby horses" and Ctrl + menu key (works mounted, away from a stable). One `horselog:` block per horse within 15 m, plus the player's saddle, active, temp and owned horse wherever it is: label `horse #n <breed> <distance> m`, every ownership getter, `_GET_ACTIVE_ANIMAL_OWNER`, `_GET_HORSE_TAMING_STATE`, PERSCHAR index with validity (also for index 0), and the full component list with several ways to read each component's category (`_GET_CATEGORY_OF_COMPONENT_AT_INDEX` p2=0/1, `_GET_SHOP_ITEM_COMPONENT_CATEGORY`, `_IS_META_PED_USING_COMPONENT`, category list, asset layers).
+- The same blocks are written automatically when the player's saddle horse changes (old and new horse).
+
+### Changed
+- Store and Retrieve are switched off in this build (read-only: nothing is stored, deleted or spawned).
+- Stable-hand model is `S_M_M_LiveryWorker_01` (0x8649EF17), seen at Valentine near (-364, 796); the old guess was wrong.
+- `*-Hitchrail.log` is git-ignored.
+
+
 ## [0.1.0-probe1] - unreleased (release probe, test build)
 
 ### Added
