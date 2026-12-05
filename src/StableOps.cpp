@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <deque>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -115,7 +116,12 @@ void outUpkeep() {
         const bool exists = it->second.handle != 0 && ENTITY::DOES_ENTITY_EXIST(it->second.handle);
         switch (rotation::outStep(it->second, saddle, exists)) {
             case rotation::OutAction::Keep: break;
-            case rotation::OutAction::DropRecord:
+            case rotation::OutAction::DropRecord: {
+                // The game owns the horse now. Saddling it registered it as a new horse (rot2 test: bonding level 1, sell price $48
+                // instead of $120): put the stored attributes back, and log them before and after.
+                const nlohmann::json stats = rec->stats;
+                const int owned = it->second.handle;
+                HorseSnapshot::applyAttributes(owned, stats, "after saddling");
                 if (Storage::remove(id)) {
                     HR_INFO("Out: '%s' (%s) became your saddle horse (handle %d); the game owns it now, record dropped", name.c_str(), id.c_str(), it->second.handle);
                     g_out.erase(it);
@@ -124,6 +130,7 @@ void outUpkeep() {
                     HR_ERROR("Out: could not drop the record of '%s'; it stays so it exists once in the game and once here", name.c_str());
                 }
                 break;
+            }
             case rotation::OutAction::BackToStored:
                 if (setState(id, rotation::kStateStored)) {
                     HR_INFO("Out: '%s' (%s) is gone from the world and was never saddled, back to stored", name.c_str(), id.c_str());
@@ -138,6 +145,20 @@ void outUpkeep() {
         const storage::HorseRecord* rec = Storage::find(it->first);
         it = (rec && stateOf(*rec) == rotation::kStateOut) ? std::next(it) : g_out.erase(it);
     }
+}
+
+// The game keeps the player's last temp horse in the save and spawns it again after a reload (rot2 test: a stallion stood at the
+// stable while Hitchrail held the same horse). Before a stored horse is deleted, empty the game's temp-horse slot if it points at it
+// and log the getter before and after, so the log shows whether that works.
+void clearTempSlot(Ped horse) {
+    const Player player = PLAYER::PLAYER_ID();
+    const Ped before = PLAYER::_GET_TEMP_PLAYER_HORSE(player);
+    if (before != horse) {
+        HR_INFO("Store: temp slot is %d, not the stored horse %d; not touched", before, horse);
+        return;
+    }
+    const BOOL r = PLAYER::SET_PED_AS_TEMP_PLAYER_HORSE(player, 0);
+    HR_INFO("Store: cleared the temp-horse slot: SET_PED_AS_TEMP_PLAYER_HORSE(player, 0) -> %d; _GET_TEMP_PLAYER_HORSE %d -> %d", r, before, PLAYER::_GET_TEMP_PLAYER_HORSE(player));
 }
 
 // ---- The store job --------------------------------------------------------------------------------------------
@@ -160,6 +181,7 @@ void finishStore() {
         rollback("the horse no longer passes the ownership test");
         return;
     }
+    clearTempSlot(g_job.horse);
     if (!HorseSnapshot::removeFromWorld(g_job.horse)) {
         rollback("the horse could not be removed from the world");
         return;
@@ -202,10 +224,58 @@ void jobTick() {
 // ---- Auto-store -----------------------------------------------------------------------------------------------
 rotation::AutoState g_auto;
 ULONGLONG g_lastAuto = 0;
+std::set<int> g_seenSaddle;  // every saddle horse handle seen this session
+int g_lastTempChecked = 0;
+ULONGLONG g_lastRecreatedCheck = 0;
+
+// A temp horse that is not ours (never the saddle horse this session, not taken out by us) and matches a STORED record is the
+// game's re-created copy of a horse Hitchrail holds: remove it, so a horse is never in the game and at Hitchrail at once.
+void recreatedTick() {
+    const ULONGLONG now = GetTickCount64();
+    if (now - g_lastRecreatedCheck < 500) return;
+    g_lastRecreatedCheck = now;
+    std::string why;
+    if (!gateAllows(why) || busy() || NETWORK::NETWORK_IS_SESSION_STARTED()) return;
+    const Player player = PLAYER::PLAYER_ID();
+    const Ped temp = PLAYER::_GET_TEMP_PLAYER_HORSE(player);
+    if (temp == 0 || temp == g_lastTempChecked || !ENTITY::DOES_ENTITY_EXIST(temp)) return;
+    const rotation::Facts f = readFacts(temp);
+    if (rotation::check(f) == rotation::Verdict::NotReady) return;  // components not there yet: look again next time
+    g_lastTempChecked = temp;
+    bool trackedOut = false;
+    for (const auto& [id, tr] : g_out)
+        if (tr.handle == temp) trackedOut = true;
+    const bool seen = g_seenSaddle.count(temp) != 0;
+    const bool ridden = PED::_GET_RIDER_OF_MOUNT(temp, false) != 0;
+    debugLine("new temp horse", f);
+    if (trackedOut || seen || ridden) {
+        HR_DEBUG("re-created check: horse %d skipped (trackedOut=%d seenAsSaddle=%d ridden=%d)", temp, trackedOut, seen, ridden);
+        return;
+    }
+    HorseSnapshot::Result snap = HorseSnapshot::take(temp);
+    if (!snap.ok) return;
+    const std::string fp = fingerprintOf(snap.record);
+    const storage::HorseRecord* match = nullptr;
+    for (const storage::HorseRecord& r : Storage::data().horses)
+        if (stateOf(r) == rotation::kStateStored && fingerprintOf(r) == fp) match = &r;
+    HR_INFO("re-created check: temp horse %d (%s) fingerprint %s: %s", temp, snap.record.name.c_str(), horse::fingerprintId(fp).c_str(),
+            match ? ("matches the stored record '" + match->id + "'").c_str() : "no stored record like it, left alone");
+    if (!rotation::removeRecreatedTemp(match != nullptr, trackedOut, seen, ridden, rotation::check(f))) return;
+    const std::string name = match->name;
+    clearTempSlot(temp);
+    if (HorseSnapshot::removeFromWorld(temp)) {
+        HR_INFO("Re-created horse %d removed: '%s' is stored at Hitchrail (record '%s'), the game brought back its own copy from the save", temp, name.c_str(), match->id.c_str());
+        notify(name + " is stored at Hitchrail. The extra copy from your save was removed.");
+    } else {
+        HR_ERROR("Re-created horse %d matches stored record '%s' but could not be removed; it exists twice", temp, match->id.c_str());
+    }
+}
 
 void autoTick() {
     const Player player = PLAYER::PLAYER_ID();
-    rotation::autoOnSaddle(g_auto, PLAYER::_GET_SADDLE_HORSE_FOR_PLAYER(player));  // cheap, every frame
+    const Ped saddleNow = PLAYER::_GET_SADDLE_HORSE_FOR_PLAYER(player);
+    if (saddleNow != 0) g_seenSaddle.insert(saddleNow);
+    rotation::autoOnSaddle(g_auto, saddleNow);  // cheap, every frame
     if (g_auto.candidate == 0) return;
     const ULONGLONG now = GetTickCount64();
     if (now - g_lastAuto < kAutoCheckMs) return;
@@ -362,6 +432,7 @@ void tick() {
     jobTick();
     outUpkeep();
     autoTick();
+    recreatedTick();
 }
 
 bool takeNotice(std::string& text) {

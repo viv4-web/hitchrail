@@ -178,6 +178,15 @@ inline AutoAction autoStep(AutoState& s, unsigned long long nowMs, bool enabled,
     return distance > kAutoStoreDistance ? AutoAction::Store : AutoAction::None;
 }
 
+// ---- A temp horse the game re-created from the save ----------------------------------------------------------
+// rot2 test: after Store + save + reload a pure-white stallion stood at the stable and was _GET_TEMP_PLAYER_HORSE (owner-of-mount
+// 255, animal owner = the player ped): the game keeps the last temp horse in the save and spawns it again, while Hitchrail
+// held the same horse. A temp horse this session never saw as the saddle horse, that is not one of our "out" horses, that
+// nobody rides, and whose fingerprint matches a STORED record, is that second copy: it is removed.
+inline bool removeRecreatedTemp(bool matchesStoredRecord, bool trackedOut, bool seenAsSaddleThisSession, bool ridden, Verdict v) {
+    return matchesStoredRecord && !trackedOut && !seenAsSaddleThisSession && !ridden && v == Verdict::Ok;
+}
+
 // ---- Debug gate and story gate ---------------------------------------------------------------------------
 // Storing and taking out only work at log level Debug until the rotation flow is confirmed in game.
 inline bool debugGateOpen(bool debugLevel) { return debugLevel; }

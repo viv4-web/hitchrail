@@ -719,9 +719,15 @@ void step() {
         const Context::State& cs = Context::update(cfg.stableRadius);
         const bool deskOk = cs.atDesk && cfg.showPrompt && !StoryGate::locked();
         static bool prevDesk = false;
+        static ULONGLONG lastZoneLog = 0;
+        if (cs.tableDistance >= 0.0f && cs.tableDistance <= 40.0f && GetTickCount64() - lastZoneLog >= 3000) {  // calibrates the zone from a log
+            lastZoneLog = GetTickCount64();
+            HR_DEBUG("prompts: zone check: %.1f m from the stablehand point (prompts within %.0f m), context=%s, player (%.2f, %.2f, %.2f)", cs.tableDistance,
+                     Context::kDeskRange, Context::name(cs.reason), cs.x, cs.y, cs.z);
+        }
         if (deskOk != prevDesk) {
             prevDesk = deskOk;
-            HR_DEBUG("prompts: %s at the %s entrance, %.1f m from it (prompts within %.0f m), player (%.2f, %.2f, %.2f)", deskOk ? "visible" : "hidden", cs.nearestStable,
+            HR_DEBUG("prompts: %s at %s, %.1f m from the stablehand point (prompts within %.0f m), player (%.2f, %.2f, %.2f)", deskOk ? "visible" : "hidden", cs.nearestStable,
                      cs.tableDistance, Context::kDeskRange, cs.x, cs.y, cs.z);
         }
         static ULONGLONG lastEligible = 0;

@@ -30,7 +30,6 @@ std::string isoNow() { return fmtNow("%04d-%02d-%02dT%02d:%02d:%02dZ"); }
 
 constexpr int kMaxComponents = 64;
 constexpr int kMaxAssets = 48;
-constexpr int kAttributeProbe = 10;  // attribute indices 0..9 are logged (meaning unknown, looking for the bond)
 
 }  // namespace
 
@@ -91,9 +90,14 @@ Result take(int horse) {
     const BOOL male = PED::IS_PED_MALE(saddle);
     HR_DEBUG("snapshot: IS_PED_MALE=%d", male);
 
-    // Bonding: the pinned DB has only setters. Log the attribute ranks and points of the first indices (M4).
-    for (int a = 0; a < kAttributeProbe; ++a)
-        HR_DEBUG("snapshot: attribute %d rank=%d points=%d (bond candidate, log only)", a, ATTRIBUTE::GET_ATTRIBUTE_RANK(saddle, a), ATTRIBUTE::GET_ATTRIBUTE_POINTS(saddle, a));
+    // Bonding: the pinned DB has only setters (_SET_MOUNT_BONDING_LEVEL, COMPENDIUM_HORSE_BONDING), so the level cannot be read.
+    // The attribute ranks and points are kept: in the rot2 test the take-out horse had lower ranks than the original.
+    nlohmann::json attrs = nlohmann::json::array();
+    for (int a = 0; a < kAttributeCount; ++a) {
+        const int rank = ATTRIBUTE::GET_ATTRIBUTE_RANK(saddle, a), points = ATTRIBUTE::GET_ATTRIBUTE_POINTS(saddle, a);
+        attrs.push_back({rank, points});
+        HR_DEBUG("snapshot: attribute %d rank=%d points=%d", a, rank, points);
+    }
 
     // Name: no native reads a horse's player-given name, so the record carries the breed label.
     if (rec.components.empty() && rec.assets.empty() && outfit == 0) {
@@ -106,11 +110,31 @@ Result take(int horse) {
     rec.model = horse::hashString(model);
     rec.gender = male ? 1 : 0;
     rec.storedAt = isoNow();
-    rec.stats = nlohmann::json{{"outfit", horse::hashString(outfit)}, {"nameSource", "model"}, {"male", male != 0}, {"state", rotation::kStateStored}};
+    rec.stats = nlohmann::json{{"outfit", horse::hashString(outfit)}, {"nameSource", "model"}, {"male", male != 0}, {"state", rotation::kStateStored}, {"attributes", attrs}};
 
     r.ok = true;
     r.record = std::move(rec);
     return r;
+}
+
+void applyAttributes(int horse, const nlohmann::json& stats, const char* when) {
+    if (!stats.is_object() || !stats.contains("attributes") || !stats["attributes"].is_array()) {
+        HR_DEBUG("attributes %s: the record has none (stored before rot3)", when);
+        return;
+    }
+    const nlohmann::json& a = stats["attributes"];
+    for (int i = 0; i < kAttributesRestored && i < static_cast<int>(a.size()); ++i) {
+        if (!a[i].is_array() || a[i].size() != 2 || !a[i][0].is_number_integer() || !a[i][1].is_number_integer()) continue;
+        const int wantRank = a[i][0].get<int>(), wantPoints = a[i][1].get<int>();
+        const int rank = ATTRIBUTE::GET_ATTRIBUTE_RANK(horse, i), points = ATTRIBUTE::GET_ATTRIBUTE_POINTS(horse, i);
+        if (rank == wantRank && points == wantPoints) {
+            HR_INFO("attributes %s: %d rank=%d points=%d (as stored)", when, i, rank, points);
+            continue;
+        }
+        ATTRIBUTE::SET_ATTRIBUTE_POINTS(horse, i, wantPoints);
+        HR_INFO("attributes %s: %d was rank=%d points=%d, stored rank=%d points=%d; SET_ATTRIBUTE_POINTS -> rank=%d points=%d", when, i, rank, points, wantRank,
+                wantPoints, ATTRIBUTE::GET_ATTRIBUTE_RANK(horse, i), ATTRIBUTE::GET_ATTRIBUTE_POINTS(horse, i));
+    }
 }
 
 bool removeFromWorld(int horse) {

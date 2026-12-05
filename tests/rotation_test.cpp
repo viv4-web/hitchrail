@@ -141,6 +141,16 @@ static void autoStore() {
     CHECK(e.candidate == 0);
 }
 
+static void recreated() {
+    CHECK(removeRecreatedTemp(true, false, false, false, Verdict::Ok));    // the reload duplicate
+    CHECK(!removeRecreatedTemp(false, false, false, false, Verdict::Ok));  // no stored record like it: left alone
+    CHECK(!removeRecreatedTemp(true, true, false, false, Verdict::Ok));    // a horse we took out
+    CHECK(!removeRecreatedTemp(true, false, true, false, Verdict::Ok));    // was the player's saddle horse this session
+    CHECK(!removeRecreatedTemp(true, false, false, true, Verdict::Ok));    // somebody is riding it
+    CHECK(!removeRecreatedTemp(true, false, false, false, Verdict::NotFormer));
+    CHECK(!removeRecreatedTemp(true, false, false, false, Verdict::Saddled));
+}
+
 static void gates() {
     CHECK(debugGateOpen(true) && !debugGateOpen(false));
     CHECK(storyLocked(Story::Closed, false));
@@ -155,6 +165,7 @@ int main() {
     tack();
     outState();
     autoStore();
+    recreated();
     gates();
     if (g_failed) {
         std::printf("%d check(s) failed\n", g_failed);

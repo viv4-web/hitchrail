@@ -168,8 +168,8 @@ State evaluate(float stableRadius) {
             hy = site.sy != 0.0f ? site.sy : site.y;
         }
     }
-    s.tableDistance = best;
     s.handX = hx; s.handY = hy; s.handZ = bz;
+    s.tableDistance = std::sqrt((pos.x - hx) * (pos.x - hx) + (pos.y - hy) * (pos.y - hy));
     s.source = "table";
     // Near a known stable (150 m): look for the stable-hand ped itself and measure to it when found.
     if (best >= 0.0f && best <= 150.0f) {

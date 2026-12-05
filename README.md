@@ -2,7 +2,7 @@
 
 A virtual stable for **Red Dead Redemption 2 Story Mode**. The game keeps only four horses. Hitchrail keeps the rest: when you move your saddle to another horse, the horse you took it off can be stored at Hitchrail and taken out again later. You can keep up to 100 (default 50, see Settings). The game's own four-slot stable and your save file are never touched.
 
-> **Status: 0.1.0-rot2, test build, not yet released.** Storing and taking out has had one in-game test (rot1); the rot2 fixes (prompts, exact look, former-horse state) are untested guesses. It works only at log level Debug (Settings > Log level). **Back up your save files before you try it** (see below). See the [CHANGELOG](CHANGELOG.md) and the milestones in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+> **Status: 0.1.0-rot3, test build, not yet released.** Storing and taking out has had one in-game test (rot1); the rot3 fixes (prompt zone, spawn spot, gender, the extra horse after reload, attributes) are untested. It works only at log level Debug (Settings > Log level). **Back up your save files before you try it** (see below). See the [CHANGELOG](CHANGELOG.md) and the milestones in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Requirements
 
@@ -41,15 +41,15 @@ Rules: the horse you are saddled on and any other horse are refused ("Move your 
 
 ## Using it
 
-At the stable entrance (on foot, within about 6 m of where the game opens its stable menu, not in a mission or cutscene, not wanted) a **Hitchrail** prompt group appears with two prompts: **Store at Hitchrail** (F, only when a horse you just took your saddle off is within 15 m) and **Stored horses** (R). You can also press `F7` near a stable to open the menu (arrow keys or D-pad, Enter or A to select, Esc, Backspace or B to go back); away from a stable the key shows a short notice.
+Inside or at the stable (on foot, within about 10 m of the stablehand, not in a mission or cutscene, not wanted) a **Hitchrail** prompt group appears with two prompts: **Store at Hitchrail** (F, only when a horse you just took your saddle off is within 15 m) and **Stored horses** (R). You can also press `F7` near a stable to open the menu (arrow keys or D-pad, Enter or A to select, Esc, Backspace or B to go back); away from a stable the key shows a short notice.
 
 - **Store at Hitchrail:** as above. If anything fails the horse stays and you see why. Hitchrail holds up to **Max stored horses** (Settings, default 50).
-- **Stored horses:** your horses with the stored date, or "out" while a taken-out horse is in the world. Pick one, then **Take out**: the horse appears at the stablehand; 0.1.0-rot2 tries to restore the exact look (unverified, see the CHANGELOG). A taken-out horse that you never saddle and that disappears goes back to "stored" (also after a restart of the game).
+- **Stored horses:** your horses with the stored date, or "out" while a taken-out horse is in the world. Pick one, then **Take out**: the horse appears on the ground outside, near the stablehand, with the look it was stored with (unverified, see the CHANGELOG). Bonding level is not restored (it cannot be read); the game treats a taken-out horse as new when you saddle it. A taken-out horse that you never saddle and that disappears goes back to "stored" (also after a restart of the game).
 - **Auto-store:** see above; Settings > Auto-store.
 - **Story gate:** the game's stables open in Chapter 2. Hitchrail is meant to stay out of the way until then ("Stables aren't open yet", Settings only). **There is no reliable way to detect this yet, so the gate is not enforced** (see docs/NATIVES.md).
 - Debug log level only: **Log nearby horses** (also Ctrl+menu key), **Clear stored horses** (asks first), Settings > **Ignore story gate**.
 
-What is kept: the model (breed), its components other than saddle and tack, the exact look (every asset layer with its tints, new in 0.1.0-rot2; older records keep a random coat on take-out), and gender. **Not kept yet:** the name you gave the horse (no way to read it was found, so the breed name is used), bonding level, stats, cores, saddlebag contents.
+What is kept: the model (breed), its components other than saddle and tack, the exact look (every asset layer with its tints, new in 0.1.0-rot3; older records keep a random coat on take-out), and gender. **Not kept yet:** the name you gave the horse (no way to read it was found, so the breed name is used), bonding level, stats, cores, saddlebag contents.
 
 ## Settings
 

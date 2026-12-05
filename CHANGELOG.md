@@ -4,6 +4,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [0.1.0-rot3] - unreleased (rotation fixes from the rot2 test, test build)
+
+Verified in the rot2 log: refusals, store (walk, fade, delete), take out is temp (not in Manage Owned Horses), mounting it costs no honour, saddling it adopts it and drops the record, auto-store, stored record survives save + reload, the look layers matched ("same look") after preset 1.
+
+### Fixed
+- **Prompts never visible:** the rot2 log has no `prompts:` line at all, so the zone was never entered. The zone was 6 m around (-352, 770); every F7 press inside the stable was at about (-358, 796). The zone is now 10 m around the stablehand point (-364, 796) (fixed point, the worker wanders). New Debug line every 3 s within 40 m: distance, context, player position. If the zone is entered and nothing renders, the log says so.
+- **Take-out spawned on the stable roof:** the ground probe started 3 m above the player's head and found the roof (z 118.7, floor 116.2). The spot is now chosen from rings of candidates around the player (3.5, 5, 6.5 m): navmesh safe coord (`GET_SAFE_COORD_FOR_PED`), ground probe from 1.5 m above the player's own ground (must be within 1.5 m of it), interior check; the valid one nearest the stablehand point wins; fallback 2 m ahead of the player. The log says how it was found and what was rejected.
+- **Wrong look (gender):** the asset layers matched, but a mare was stored and a stallion came out (`IS_PED_MALE`). Take out now creates the horse again until the gender matches the record (up to 8 tries) and logs the gender at the end.
+- **Duplicate after save + reload:** the game keeps the last temp horse in the save and spawns it again (rot2: a stallion, `_GET_TEMP_PLAYER_HORSE`, owner-of-mount 255, animal owner = player ped). Store now empties the temp slot before deleting (`SET_PED_AS_TEMP_PLAYER_HORSE(player, 0)`, getter logged before and after), and any new temp horse that this session never saw as the saddle horse, is not one of ours, is not ridden and matches a stored record is removed (log + notice).
+- **Bonding reset after saddling (partial):** bonding level cannot be read (setters only), so it cannot be restored. Attributes 0..9 (rank, points) are stored; 0..7 are put back at take out and again right after the horse becomes the saddle horse, with before/after in the log.
+
 ## [0.1.0-rot2] - unreleased (rotation fixes, test build)
 
 ### Changed (all three fixes are best guesses, untested in game until the next log; see docs/NATIVES.md)
