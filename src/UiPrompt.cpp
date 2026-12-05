@@ -11,30 +11,21 @@ namespace hr::UiPrompt {
 
 namespace {
 
-// Two ways to build the same prompt, both on screen in this test build so one test shows which one the game draws.
-//
-//  plain  built exactly like the M1 "Hitchrail stable" prompt, the only Hitchrail prompt that has rendered in game (M1.1 test,
-//         15 m to 30 m from a stable): no prompt group, REGISTER_BEGIN, control action, text, standard mode off, enabled and
-//         visible false, REGISTER_END, then enabled + visible switched together when it should show. rot1 built these two prompts
-//         the same way and nothing rendered next to the stablehand (the game's own stable prompt group was on screen).
-//  group  the rot2/rot3 way, with the one change the rot3 log points at: _UI_PROMPT_SET_ACTIVE_GROUP_THIS_FRAME(group, label,
-//         tabAmount, ...) was called with tabAmount 0 (no tab, nothing to draw, a guess); it is now 1. The text is marked "(group)".
-// Neither is trusted: the log has the state of all four prompts once a second while they should be on screen.
+// Both prompts sit in one prompt group ("Hitchrail" header). rot5 test: the group style rendered at the Valentine stable door
+// and the plain M1-style twin did not, so rot6 keeps only the group. _UI_PROMPT_SET_ACTIVE_GROUP_THIS_FRAME(group, label, tabAmount 1, ...)
+// is what made it draw (rot4 changed tabAmount from 0 to 1).
 constexpr int kGroup = 0x48525231;  // "HRR1", any value not used by the game
 
 struct One {
     const char* text;
     Hash control;
-    bool grouped;
     Prompt handle = 0;
     bool created = false;
     bool shown = false;
 };
-One g_store{"Store at Hitchrail", 0x3B24C470, false};            // INPUT_CONTEXT_B
-One g_list{"Stored horses", 0xE3BF959B, false};                  // INPUT_CONTEXT_X
-One g_storeG{"Store at Hitchrail (group)", 0x3B24C470, true};
-One g_listG{"Stored horses (group)", 0xE3BF959B, true};
-One* const kAll[] = {&g_store, &g_list, &g_storeG, &g_listG};
+One g_store{"Store at Hitchrail", 0x3B24C470};  // INPUT_CONTEXT_B
+One g_list{"Stored horses", 0xE3BF959B};        // INPUT_CONTEXT_X
+One* const kAll[] = {&g_store, &g_list};
 bool g_failed = false;
 ULONGLONG g_lastState = 0;
 
@@ -56,12 +47,12 @@ void create(One& p) {
     HUD::_UI_PROMPT_SET_CONTROL_ACTION(p.handle, p.control);
     HUD::_UI_PROMPT_SET_TEXT(p.handle, varString(p.text));
     HUD::_UI_PROMPT_SET_STANDARD_MODE(p.handle, false);  // plain press, not hold
-    if (p.grouped) HUD::_UI_PROMPT_SET_GROUP(p.handle, kGroup, 0);
+    HUD::_UI_PROMPT_SET_GROUP(p.handle, kGroup, 0);
     HUD::_UI_PROMPT_SET_ENABLED(p.handle, false);
     HUD::_UI_PROMPT_SET_VISIBLE(p.handle, false);
     HUD::_UI_PROMPT_REGISTER_END(p.handle);
     p.created = true;
-    HR_INFO("Prompt: created \"%s\" (%s, handle %d, control 0x%08X, valid=%d)", p.text, p.grouped ? "group" : "plain, like M1", p.handle, p.control, HUD::_UI_PROMPT_IS_VALID(p.handle));
+    HR_INFO("Prompt: created \"%s\" (group, handle %d, control 0x%08X, valid=%d)", p.text, p.handle, p.control, HUD::_UI_PROMPT_IS_VALID(p.handle));
 }
 
 bool update(One& p, bool visible) {
@@ -83,7 +74,7 @@ void logState() {
     g_lastState = now;
     for (One* p : kAll)
         if (p->created)
-            HR_DEBUG("prompt state: \"%s\" (%s) asked visible=%d, game: valid=%d enabled=%d active=%d", p->text, p->grouped ? "group" : "plain", p->shown ? 1 : 0,
+            HR_DEBUG("prompt state: \"%s\" asked visible=%d, game: valid=%d enabled=%d active=%d", p->text, p->shown ? 1 : 0,
                      HUD::_UI_PROMPT_IS_VALID(p->handle), HUD::_UI_PROMPT_IS_ENABLED(p->handle), HUD::_UI_PROMPT_IS_ACTIVE(p->handle));
     HR_DEBUG("prompt state: group 0x%08X active page %d", kGroup, HUD::_UI_PROMPT_GET_GROUP_ACTIVE_PAGE(kGroup));
 }
@@ -94,10 +85,8 @@ Pressed tick(bool showStore, bool showList) {
     Pressed r;
     if (g_failed) return r;
     try {
-        const bool a = update(g_store, showStore), b = update(g_list, showList);
-        const bool c = update(g_storeG, showStore), d = update(g_listG, showList);
-        r.store = a || c;  // both styles use the same control: one press is one action
-        r.list = b || d;
+        r.store = update(g_store, showStore);
+        r.list = update(g_list, showList);
         if (showStore || showList) {
             HUD::_UI_PROMPT_SET_ACTIVE_GROUP_THIS_FRAME(kGroup, varString("Hitchrail"), 1, 0, 0, 0);
             logState();

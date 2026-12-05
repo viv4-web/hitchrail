@@ -178,6 +178,16 @@ static void storeWindow() {
     CHECK(!playerTransfer(true, 1.0f, false, 0.0f));
 }
 
+static void storeNotice() {
+    CHECK(storeEnd(true, true) == StoreEnd::Stored);
+    CHECK(storeEnd(true, false) == StoreEnd::HorseStays);   // record saved, horse still standing: no "stored" notice
+    CHECK(storeEnd(false, true) == StoreEnd::NoRecord);     // horse gone but no record is the one case that must never be reached
+    CHECK(storeEnd(false, false) == StoreEnd::NoRecord);    // no record: the horse is not even deleted
+    CHECK(std::string(storeEndFailure(StoreEnd::Stored)).empty());
+    CHECK(!std::string(storeEndFailure(StoreEnd::NoRecord)).empty());
+    CHECK(!std::string(storeEndFailure(StoreEnd::HorseStays)).empty());
+}
+
 static void gates() {
     CHECK(debugGateOpen(true) && !debugGateOpen(false));
     CHECK(storyLocked(Story::Closed, false));
@@ -197,6 +207,7 @@ int main() {
     autoStore();
     recreated();
     storeWindow();
+    storeNotice();
     gates();
     if (g_failed) {
         std::printf("%d check(s) failed\n", g_failed);

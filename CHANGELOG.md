@@ -4,6 +4,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [0.1.0-rot6] - unreleased (rot5 test fixes, test build)
+
+From logs/rot5-test.log (2026-12-05 18:16 to 18:28).
+
+### Fixed
+- **"Stored at Hitchrail" notice but nothing stored:** the log has no store attempt (no "Store requested", no store job, 0 records, the Arabian untouched). The only such text was the auto-store announce at 18:26:40, "Arabian White is no longer yours. It will be stored at Hitchrail when you leave." It said "stored" for something that had not happened and (50 m rule) would only happen after riding away. The announce now reads "... Hitchrail will take it in when you ride away, or use Store at Hitchrail now." The real "stored at Hitchrail" notice follows only a finished store: the record is in the file AND the horse is gone (`rotation::storeEnd`, host-tested); any failure rolls back and shows the reason. `beginStore` no longer pre-fills "stored" for a store that has only started. The menu now logs "Menu: Store at Hitchrail selected" and "Store requested (manual)" so a missing attempt is visible.
+- A reused record is now marked stored before the horse is deleted (and set back to out if the delete fails). The host test covers the `storeEnd` truth table only; the ordering inside `finishStore` is not reachable from a host test and is checked by the in-game steps.
+- **Prompts:** only the group-style prompts remain (the group style rendered at the Valentine door, the plain M1-style twin did not). Labels are "Store at Hitchrail" and "Stored horses" without "(group)".
+
+### Story gate detector
+- Compared the BEFORE ("Americans at Rest", Jan 22 1899) and AFTER ("Exit Pursued by a Bruised Ego", Jan 24 1899) "Log story state" blocks: nothing flips cleanly. Only the clock, the player's position and `control` (0 in the script-start blocks, a load transient) differ; mission flags, player model and the horse-model unlock probe (122 models, all 0/0/0 in every save, also the backup save) are identical. The gate stays locked by default. See docs/NATIVES.md for the next candidates.
+
 ## [0.1.0-rot5] - unreleased (story gate and mission safety, test build)
 
 From the Chapter 2 run (logs/ch2-hosea.log, rot3 build): in a mission (raw `GET_MISSION_FLAG` true 17:37:46, debounced 17:37:51) the story swapped the player's saddle horse; auto-store announced at 17:38:14 and stored the story's Tennessee Walker at 17:38:36. Nothing checked the mission flag for a store (only F7 did).
