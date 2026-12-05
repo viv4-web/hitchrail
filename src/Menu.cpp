@@ -787,6 +787,7 @@ void step() {
                 g_screenId = Screen::Stored;
                 g_storedSel = 0;
                 g_prevEsc = true;
+                StoryGate::logShadow("stored horses opened");
                 UiPrompt::tick(false, false);
             }
         }

@@ -31,7 +31,7 @@ bool startsWithNoCase(const char* s, const char* prefix) {
 }  // namespace
 
 namespace {
-// rot8: two script globals found by diffing dumps (docs/NATIVES.md, "rot7c"). Their indices belong to one game build: any other
+// rot8: two script globals found by diffing dumps (docs/NATIVES.md, "0.1.0-rot8"). Their indices belong to one game build: any other
 // RDR2.exe version leaves the detector Unknown without reading anything.
 constexpr int kFlagA = 249;
 constexpr int kFlagB = 35740;
@@ -83,8 +83,6 @@ const Reading& cached() {
     if (g_cacheAt == 0 || now - g_cacheAt >= kCacheMs) {
         g_cache = readNow();
         g_cacheAt = now;
-        if (rotation::flagUnexpected(g_cache.a)) HR_INFO("story gate: unexpected value (index %d = 0x%llx)", kFlagA, g_cache.a.value);
-        if (rotation::flagUnexpected(g_cache.b)) HR_INFO("story gate: unexpected value (index %d = 0x%llx)", kFlagB, g_cache.b.value);
     }
     return g_cache;
 }
@@ -112,6 +110,9 @@ void logShadow(const char* why) {
     if (mode == rotation::Detector::Off) return;
     g_cacheAt = 0;  // a fresh reading for the log line
     const Reading& r = cached();
+    // Logged here only (script start, 10 s later, menu open), not on every cache refresh, so a stuck odd value cannot flood the log.
+    if (rotation::flagUnexpected(r.a)) HR_INFO("story gate: unexpected value (index %d = 0x%llx)", kFlagA, r.a.value);
+    if (rotation::flagUnexpected(r.b)) HR_INFO("story gate: unexpected value (index %d = 0x%llx)", kFlagB, r.b.value);
     const char* actually = ignoring() ? "ignored" : locked() ? "locked" : "open";
     if (!r.versionOk)
         HR_INFO("story gate %s: RDR2.exe %s is not the tested %s, not read -> Unknown (gate actually: %s) [%s]", rotation::detectorName(mode),
