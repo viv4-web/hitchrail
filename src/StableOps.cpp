@@ -150,6 +150,49 @@ void outUpkeep() {
     }
 }
 
+// Positions kept in a record: stats.pos = where the horse stood when it was stored, stats.unsaddled = where it stood when the saddle
+// came off (seen by the auto-store watch), each [x, y, z]. The re-created-horse rule uses them (Rotation.h).
+nlohmann::json posJson(const Vector3& v) { return nlohmann::json::array({v.x, v.y, v.z}); }
+
+bool readPos(const nlohmann::json& stats, const char* key, Vector3& out) {
+    if (!stats.is_object() || !stats.contains(key) || !stats[key].is_array() || stats[key].size() != 3) return false;
+    for (int i = 0; i < 3; ++i)
+        if (!stats[key][i].is_number()) return false;
+    out.x = stats[key][0].get<float>();
+    out.y = stats[key][1].get<float>();
+    out.z = stats[key][2].get<float>();
+    return true;
+}
+
+// Distance from `at` to the nearest stored position of the record, -1 if it has none.
+float distanceToRecord(const storage::HorseRecord& r, const Vector3& at) {
+    float best = -1.0f;
+    for (const char* key : {"pos", "unsaddled"}) {
+        Vector3 p{};
+        if (!readPos(r.stats, key, p)) continue;
+        const float d = dist(p, at);
+        if (best < 0.0f || d < best) best = d;
+    }
+    return best;
+}
+
+Ped g_unsaddledHorse = 0;  // the horse whose unsaddled position is known
+Vector3 g_unsaddledAt{};
+
+// Write the positions into the record just before its horse is deleted.
+void stampPositions(const std::string& id, Ped horse) {
+    const storage::HorseRecord* r = Storage::find(id);
+    if (!r || !ENTITY::DOES_ENTITY_EXIST(horse)) return;
+    storage::HorseRecord copy = *r;
+    if (!copy.stats.is_object()) copy.stats = nlohmann::json::object();
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(horse, true, false);
+    copy.stats["pos"] = posJson(at);
+    const bool unsaddled = g_unsaddledHorse == horse;
+    if (unsaddled) copy.stats["unsaddled"] = posJson(g_unsaddledAt);
+    if (Storage::upsert(copy)) HR_INFO("Store: positions kept in record '%s': stored at (%.1f, %.1f, %.1f)%s", id.c_str(), at.x, at.y, at.z, unsaddled ? ", unsaddled position too" : "");
+    else HR_WARN("Store: could not keep the positions in record '%s'", id.c_str());
+}
+
 // rot3 emptied the temp slot (SET_PED_AS_TEMP_PLAYER_HORSE(player, 0)) before deleting a stored horse. The rot3 log shows it did
 // not help: the slot went 937986 -> 0, the horse was deleted, and the game still re-created it after save + reload. It is also the
 // one rot3 change to the Store path that runs before every take-out, so it is gone. Only a read of the slot is logged now.
@@ -178,6 +221,7 @@ void finishStore() {
         rollback("the horse no longer passes the ownership test");
         return;
     }
+    stampPositions(g_job.recordId, g_job.horse);
     logTempSlot("before the delete", g_job.horse);
     if (!HorseSnapshot::removeFromWorld(g_job.horse)) {
         rollback("the horse could not be removed from the world");
@@ -269,15 +313,24 @@ void recreatedTick() {
     const std::string fp = fingerprintOf(snap.record);
     const storage::HorseRecord* match = nullptr;
     rotation::Match kind = rotation::Match::None;
+    float shownDist = -1.0f;
+    const Vector3 tempAt = ENTITY::GET_ENTITY_COORDS(temp, true, false);
     for (const storage::HorseRecord& r : Storage::data().horses) {
         if (stateOf(r) != rotation::kStateStored) continue;
-        const rotation::Match m = rotation::recreatedMatch(snap.record.model, fp, r.model, fingerprintOf(r));
-        if (m == rotation::Match::None || (match && kind == rotation::Match::Exact)) continue;
-        if (!match || m == rotation::Match::Exact) { match = &r; kind = m; }
+        const float d = distanceToRecord(r, tempAt);
+        const rotation::Match m = rotation::recreatedMatch(snap.record.model, fp, r.model, fingerprintOf(r), d);
+        if (m == rotation::Match::None) continue;
+        const bool better = !match ? true : (m == rotation::Match::Exact && kind != rotation::Match::Exact);
+        if (rotation::isCopy(m) ? better : !match) {  // a skipped record is only remembered for the log while nothing matches
+            match = rotation::isCopy(m) ? &r : nullptr;
+            kind = m;
+            shownDist = d;
+        }
     }
-    HR_INFO("re-created check: temp horse %d (%s, model %s) %.0f s after the script started, never the saddle horse, not ridden: %s", temp, snap.record.name.c_str(),
-            snap.record.model.c_str(), static_cast<double>(now - g_startedAt) / 1000.0,
-            match ? ("matches the stored record '" + match->id + "' (" + rotation::matchName(kind) + ")").c_str() : "no stored record of that model, left alone");
+    const std::string how = std::string(rotation::matchName(kind)) + (shownDist >= 0.0f ? ", " + std::to_string(static_cast<int>(shownDist)) + " m from the stored position" : "");
+    HR_INFO("re-created check: temp horse %d (%s, model %s) at (%.1f, %.1f, %.1f), %.0f s after the script started, never the saddle horse, not ridden: %s", temp,
+            snap.record.name.c_str(), snap.record.model.c_str(), tempAt.x, tempAt.y, tempAt.z, static_cast<double>(now - g_startedAt) / 1000.0,
+            match ? ("matches the stored record '" + match->id + "' (" + how + ")").c_str() : ("left alone: " + how).c_str());
     if (!rotation::removeRecreatedTemp(kind, trackedOut, seen, ridden, rotation::check(f))) return;
     const std::string name = match->name, id = match->id;
     logTempSlot("before removing the copy", temp);
@@ -308,6 +361,10 @@ void autoTick() {
         case rotation::AutoAction::Forget: HR_DEBUG("auto-store: forgot horse %d (enabled=%d exists=%d)", cand, enabled, f.exists); break;
         case rotation::AutoAction::Announce:
             debugLine("auto-store announce", f);
+            if (f.exists) {
+                g_unsaddledHorse = cand;
+                g_unsaddledAt = ENTITY::GET_ENTITY_COORDS(cand, true, false);
+            }
             notify(labelOf(cand) + " is no longer yours. It will be stored at Hitchrail when you leave.");
             break;
         case rotation::AutoAction::Store: {
@@ -460,6 +517,7 @@ void tick() {
 void onScriptStart() {
     g_startedAt = GetTickCount64();
     g_seenSaddle.clear();
+    g_unsaddledHorse = 0;
     g_lastTempChecked = 0;
     g_lastCheckedStored = -1;
     g_lastRecreatedCheck = 0;
