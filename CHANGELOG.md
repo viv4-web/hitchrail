@@ -4,6 +4,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [0.1.0-rot7] - unreleased (globals dump, test build)
+
+From logs/rot6-test.log: the full rotation passed on the backup save (prompt group, store, take-out, honour, sell price, auto-store, reload). Open: the story gate detector, and the zip overwrote the settings.
+
+### Changed
+- **The zip no longer overwrites your settings:** it carries `Hitchrail.ini.example` instead of `Hitchrail.ini`. Hitchrail writes its own `Hitchrail.ini` on first start (existing code). Copy the example over it only to get the commented defaults back.
+
+### Added
+- Debug item **Dump script globals**: writes every non-zero script global (Script Hook `getGlobalPtr`, readable pages of 0x40000 slots, checked per 4 KB chunk) to `Hitchrail\globals_<in-game date>_menu.txt`. `tools/globals_diff.py before.txt after.txt [--small] [--noise a.txt b.txt]` lists what differs.
+
+### Story gate detector
+- rot6 at-the-stable entries, BEFORE (Jan 22 1899 16:12, 8 m from the stablehand) against AFTER (Jan 24 1899 10:22, 7 m): mission flags 0/0/0, player model, `stablehand blip handle 0 exists=0` and the horse-model unlock probe (122 models, 0/0/0) are identical; the stablehand ped handle differs (880386 / 1678082) as any handle does. The backup save (Feb 21, stables unlocked, gate ignored) reads the same blip 0 and probe 0, so none of these values can tell locked from open. Nothing flips; no detector; the gate stays locked by default.
+
 ## [0.1.0-rot6] - unreleased (rot5 test fixes, test build)
 
 From logs/rot5-test.log (2026-12-05 18:16 to 18:28).

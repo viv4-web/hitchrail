@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 project(Hitchrail VERSION 0.1.0 LANGUAGES CXX)
 
 # Pre-release label shown in the log and the zip name. Empty it for a final release.
-set(HITCHRAIL_VERSION_SUFFIX "-rot6" CACHE STRING "Version suffix, e.g. -m1")
+set(HITCHRAIL_VERSION_SUFFIX "-rot7" CACHE STRING "Version suffix, e.g. -m1")
 set(HITCHRAIL_VERSION_FULL "${PROJECT_VERSION}${HITCHRAIL_VERSION_SUFFIX}")
 
 set(CMAKE_CXX_STANDARD 20)
@@ -30,6 +30,7 @@ add_library(Hitchrail SHARED
   src/HorseRestore.cpp
   src/StableOps.cpp
   src/StoryGate.cpp
+  src/GlobalsDump.cpp
   src/HorseLog.cpp
   src/Storage.cpp
   src/Menu.cpp
@@ -62,10 +63,10 @@ add_custom_target(package
   COMMAND ${CMAKE_COMMAND} -E rm -rf "${STAGE}"
   COMMAND ${CMAKE_COMMAND} -E make_directory "${STAGE}"
   COMMAND ${CMAKE_COMMAND} -E copy "$<TARGET_FILE:Hitchrail>" "${STAGE}/Hitchrail.asi"
-  COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_SOURCE_DIR}/dist/Hitchrail.ini" "${STAGE}/Hitchrail.ini"
+  COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_SOURCE_DIR}/dist/Hitchrail.ini" "${STAGE}/Hitchrail.ini.example"
   COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_SOURCE_DIR}/README.md" "${STAGE}/README.md"
   COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_SOURCE_DIR}/LICENSE" "${STAGE}/LICENSE"
   COMMAND ${CMAKE_COMMAND} -E rm -f "${CMAKE_BINARY_DIR}/${ZIP_NAME}"
-  COMMAND ${CMAKE_COMMAND} -E chdir "${STAGE}" ${CMAKE_COMMAND} -E tar cf "${CMAKE_BINARY_DIR}/${ZIP_NAME}" --format=zip -- Hitchrail.asi Hitchrail.ini README.md LICENSE
+  COMMAND ${CMAKE_COMMAND} -E chdir "${STAGE}" ${CMAKE_COMMAND} -E tar cf "${CMAKE_BINARY_DIR}/${ZIP_NAME}" --format=zip -- Hitchrail.asi Hitchrail.ini.example README.md LICENSE
   DEPENDS Hitchrail
   COMMENT "Packaging ${ZIP_NAME}")

@@ -249,3 +249,7 @@ Next candidates, not implemented (a build for each needs a plan from Vivek):
 1. Run "Log story state" standing at the Valentine stable in both saves, so the stablehand ped, its blip and the Debug-visible stable state are read.
 2. A Debug "dump script globals" item (`getGlobalPtr` exists in ScriptHook.h): write a range of global ids to a file in each save and diff. The standard way to find a progress flag; the range to scan is unknown.
 3. Unlock hashes from a game-data dump (names are not in any source found so far).
+
+## 0.1.0-rot7: rot6 test result and the globals dump
+
+At the stable, BEFORE against AFTER (and the backup save) read identical except the clock and ped handles: stablehand blip handle 0 (no blip) and the horse-model probe 0/0/0 everywhere, even in the save where the stables are open. These candidates are dead. Next step, built in rot7: Debug "Dump script globals" writes the non-zero globals to `Hitchrail\globals_*.txt` in each save; `tools/globals_diff.py --small` lists flag-sized differences. Expect noise (clock, positions, counters): dump twice in one save a minute apart and pass them as `--noise`. A flag that is 0 before and 1 after in both the BEFORE/AFTER pair and stays stable in the noise pair is a detector candidate; it is then confirmed with a second pair of saves before it is used. Risk: `getGlobalPtr` for an index outside the game's allocated pages: pages are checked with `IsBadReadPtr` before reading.
