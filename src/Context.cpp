@@ -118,6 +118,8 @@ void dumpNearbyPeds(Ped player, const Vector3& pos) {
 // GET_MISSION_FLAG went false -> true at 21:24:57 in the M1 test while the player was in free roam near the
 // stable, so a single reading proves nothing. The flag only counts once it has been true for 5 s in a row.
 // Every change of the raw flag is logged at Info with the position, so the cause can be found from logs.
+ULONGLONG g_missionEdgeMs = 0;
+
 bool debouncedMission(bool raw) {
     static bool prevRaw = false;
     static ULONGLONG since = 0;
@@ -125,6 +127,7 @@ bool debouncedMission(bool raw) {
     if (raw != prevRaw) {
         prevRaw = raw;
         since = now;
+        g_missionEdgeMs = now;
         const Vector3 p = ENTITY::GET_ENTITY_COORDS(PLAYER::PLAYER_PED_ID(), true, false);
         HR_INFO("context: raw GET_MISSION_FLAG %s at player (%.2f, %.2f, %.2f)", raw ? "false -> true" : "true -> false", p.x, p.y, p.z);
     }
@@ -132,6 +135,8 @@ bool debouncedMission(bool raw) {
 }
 
 }  // namespace
+
+unsigned long long lastMissionEdgeMs() { return g_missionEdgeMs; }
 
 State evaluate(float stableRadius) {
     State s;

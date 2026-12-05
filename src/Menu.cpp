@@ -41,18 +41,23 @@ constexpr Hash kLeft = 0xA65EBAB4;    // INPUT_FRONTEND_LEFT    Arrow Left  / D-
 constexpr Hash kRight = 0xDEB34313;   // INPUT_FRONTEND_RIGHT   Arrow Right / D-pad right
 constexpr Hash kPauseAlt = 0x4A903C11;  // INPUT_FRONTEND_PAUSE_ALTERNATE  Esc
 
-enum Item { StoreHorse, StoredHorses, Locked, Settings, LogHorses, ClearHorses, Close };
-constexpr int ItemCount = 7;
+enum Item { StoreHorse, StoredHorses, Locked, Settings, LogHorses, LogStory, ClearHorses, Close };
+constexpr int ItemCount = 8;
 
-// Hidden rows: the two horse items while the story gate is closed (Locked takes their place), and the Debug tools
-// (Log nearby horses, Clear stored horses) unless the log level is Debug. The rows shown are the visible items.
+// F7 opens this menu anywhere (rot5). The menu is "settings only" when the stable flow is not available (not at a stable, mounted,
+// mission, story gate closed): then only Settings, the Debug tools and Close are shown, and the Locked row says why.
+bool g_settingsOnly = false;
+
+// Hidden rows: the two horse items while the story gate is closed or the menu is settings only (Locked takes their place when
+// the gate is closed), and the Debug tools (Log nearby horses, Log story state, Clear stored horses) unless the log level is Debug.
 bool itemVisible(int item) {
     const bool locked = StoryGate::locked();
     switch (item) {
         case StoreHorse:
-        case StoredHorses: return !locked;
+        case StoredHorses: return !locked && !g_settingsOnly;
         case Locked: return locked;
         case LogHorses:
+        case LogStory:
         case ClearHorses: return config().logLevel == log::Level::Debug;
         default: return true;
     }
@@ -264,6 +269,7 @@ void notice(const std::string& text) {
 void closeMenu(const char* why) {
     if (!g_open) return;
     g_open = false;
+    g_settingsOnly = false;
     g_screenId = Screen::Main;
     dictsRelease();
     HR_INFO("Menu closed (%s)", why);
@@ -276,6 +282,7 @@ std::string itemLabel(int item) {
         case Locked: return rotation::storyLockedText();
         case Settings: return "Settings";
         case LogHorses: return "Log nearby horses";
+        case LogStory: return "Log story state";
         case ClearHorses: return "Clear stored horses";
         case Close: return "Close";
     }
@@ -340,6 +347,10 @@ void activate(int item) {
             HorseLog::logNearby("menu item");
             notice("Horses written to Hitchrail.log");
             break;
+        case LogStory:
+            StoryGate::logCandidates("menu item");
+            notice("Story state written to Hitchrail.log");
+            break;
         case ClearHorses:
             if (Storage::count() == 0) notice("Nothing to clear");
             else openConfirm(ConfirmKind::Clear);
@@ -357,6 +368,7 @@ const char* itemDescription(int item) {
         case Locked: return "The game's stables open later in the story.";
         case Settings: return "Change how Hitchrail works.";
         case LogHorses: return "Debug: write every horse getter within 15 m to Hitchrail.log.";
+        case LogStory: return "Debug: write the story-progress candidate values to Hitchrail.log.";
         case ClearHorses: return "Debug: delete every stored horse of this profile.";
         case Close: return "Close this menu.";
     }
@@ -660,7 +672,8 @@ void step() {
 
     if (g_open) {
         const Context::State& ctx = Context::update(cfg.stableRadius);
-        if (ctx.reason != Context::Reason::Ok) {
+        const bool settingsOnlyStays = g_settingsOnly && ctx.reason != Context::Reason::Online && ctx.reason != Context::Reason::Dead && ctx.reason != Context::Reason::Cutscene;
+        if (ctx.reason != Context::Reason::Ok && !settingsOnlyStays) {
             closeMenu(Context::name(ctx.reason));
             notice(refusal(ctx));
         } else if (pressed) {
@@ -758,7 +771,11 @@ void step() {
             const Context::State s = Context::evaluate(cfg.stableRadius);
             HR_INFO("Menu key pressed: context=%s, nearest stable %s at %.0f m, player at (%.2f, %.2f, %.2f)", Context::name(s.reason), s.nearestStable,
                     s.nearestDistance, s.x, s.y, s.z);
-            if (s.reason == Context::Reason::Ok) {
+            const bool noMenuAtAll = s.reason == Context::Reason::Online || s.reason == Context::Reason::Dead || s.reason == Context::Reason::Cutscene;
+            if (!noMenuAtAll) {
+                // F7 opens the menu anywhere; the horse rows need a stable, on foot, no mission and the story gate open.
+                g_settingsOnly = s.reason != Context::Reason::Ok || StoryGate::locked();
+                if (g_settingsOnly) notice(StoryGate::locked() ? std::string(rotation::storyLockedText()) : refusal(s));
                 g_open = true;
                 g_screenId = Screen::Main;
                 g_selected = 0;

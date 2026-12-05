@@ -233,3 +233,10 @@ From the rot2 log: `SET_PED_OWNS_ANIMAL(player ped, horse, true)` + `SET_PED_AS_
 - Gender: `IS_PED_MALE` after `CREATE_PED` was 1 on 8 of 8 tries for an Arabian White (a mare in the original); `CREATE_PED` gives no mare here. No native sets it.
 - Attributes: after saddling, attribute 7 stayed rank 2 / 428 points (rot2: rank 1 / 50); attributes 5 and 6 were raised by the game from rank 5 to 7 at 550 points and are written back to rank 7 (the same).
 - Honour: no native for it was found; the take-out order is again create, dress, `SET_PED_OWNS_ANIMAL`, `SET_PED_AS_TEMP_PLAYER_HORSE`, attributes last.
+
+## 0.1.0-rot5: story gate and missions (UNTESTED in game)
+
+- The game's stables unlock with the Hosea stable mission "Exit Pursued by a Bruised Ego" (Chapter 2); saves: BEFORE "Americans at Rest (7.6%)" 16:18, AFTER "Exit Pursued by a Bruised Ego (8.3%)" 18:01 (both 2026-12-05).
+- Public sources (Nexus "Shop Horses Unlocker" and "Unlock Horses Early", "Unlock That Stable" on allmods) give no unlock or stat hash: the first two edit the shop catalogue file `catalog_sp`, the last is a closed ASI. So no hash is used.
+- Candidates logged by `StoryGate::logCandidates` (compare the BEFORE and AFTER logs): `CLOCK::GET_CLOCK_*` (a proxy), `MISC::GET_MISSION_FLAG`, `IS_MINIGAME_IN_PROGRESS`, `_IS_MISSION_CREATOR_ACTIVE`, the player model, `MAP::GET_BLIP_FROM_ENTITY` of the stablehand, and `UNLOCK_IS_UNLOCKED` / `UNLOCK_IS_VISIBLE` / `_UNLOCK_IS_NEW` for every `A_C_Horse*` model hash (guess: chapter-locked breeds use the model hash). `STAT_ID_GET_*` is not probed: its stat id structure is undocumented.
+- Mission edges: `Context::lastMissionEdgeMs()` is the time of the last raw `GET_MISSION_FLAG` change; stores keep 10 s away from it.

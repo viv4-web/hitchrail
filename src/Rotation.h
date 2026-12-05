@@ -229,9 +229,27 @@ inline bool removeRecreatedTemp(Match match, bool trackedOut, bool seenAsSaddleT
 inline bool debugGateOpen(bool debugLevel) { return debugLevel; }
 inline const char* debugGateMessage() { return "This test build needs log level Debug for storing and taking out horses"; }
 
-// The game's stables open in Chapter 2. Unknown means no reliable detector (see docs/NATIVES.md): not enforced.
+// The game's stables open in Chapter 2 (the Hosea stable mission, "Exit Pursued by a Bruised Ego"). rot5: Hitchrail stays inactive
+// unless the game says Open. Unknown (no detector found yet, see docs/NATIVES.md) counts as locked; the Debug-only "Ignore story
+// gate" is the only way past it.
 enum class Story { Unknown, Closed, Open };
-inline bool storyLocked(Story s, bool ignore) { return s == Story::Closed && !ignore; }
+inline bool storyLocked(Story s, bool ignore) { return s != Story::Open && !ignore; }
+
+// ---- Where and when a store may run ------------------------------------------------------------------------
+// Ch2 test (rot3 build): leaving camp, the story swapped the player's horse during a mission (GET_MISSION_FLAG true, debounced
+// 17:37:51, store 17:38:36) and auto-store put the story horse into Hitchrail. rot5: no store while a mission runs or within
+// kEdgeWindowMs of a mission start or end, none while player control is off, and an auto-store candidate is only accepted when the
+// saddle moved while the player stood within kTransferRange of both horses at a stable.
+inline constexpr unsigned long long kEdgeWindowMs = 10000;
+inline constexpr float kTransferRange = 10.0f;
+
+inline bool inEdgeWindow(unsigned long long nowMs, unsigned long long lastEdgeMs) { return lastEdgeMs != 0 && nowMs >= lastEdgeMs && nowMs - lastEdgeMs < kEdgeWindowMs; }
+
+// A saddle change the player made: both horses close to the player. (The game's story swaps look the same in the getters, so the
+// mission, cutscene and window checks and the stable zone are what keep them out; this one only drops far-away horses.)
+inline bool playerTransfer(bool oldExists, float oldDistance, bool newExists, float newDistance) {
+    return oldExists && newExists && oldDistance <= kTransferRange && newDistance <= kTransferRange;
+}
 inline const char* storyName(Story s) { return s == Story::Closed ? "closed" : s == Story::Open ? "open" : "unknown"; }
 inline const char* storyLockedText() { return "Stables aren't open yet"; }
 
