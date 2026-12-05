@@ -14,16 +14,19 @@ namespace hr::GlobalsDump {
 namespace {
 constexpr int kPageShift = 18;            // Script Hook pages its globals: index >> 18 selects the page
 constexpr int kPageSlots = 1 << kPageShift;
-constexpr int kMaxPages = 64;
+constexpr int kMaxPages = 16;            // 4M slots at most; the game freezes for the length of the dump (a few seconds)
 constexpr int kChunk = 512;               // slots (4 KB) checked for readability at a time
 }  // namespace
 
 std::string dump(const char* label) {
-    CreateDirectoryW((log::gameDir() + L"\\Hitchrail").c_str(), nullptr);
-    char name[96];
-    std::snprintf(name, sizeof name, "globals_%04d%02d%02d-%02d%02d_%s.txt", CLOCK::GET_CLOCK_YEAR(), CLOCK::GET_CLOCK_MONTH(), CLOCK::GET_CLOCK_DAY_OF_MONTH(),
-                  CLOCK::GET_CLOCK_HOURS(), CLOCK::GET_CLOCK_MINUTES(), label);
-    const std::wstring path = log::gameDir() + L"\\Hitchrail\\" + std::wstring(name, name + std::char_traits<char>::length(name));
+    CreateDirectoryW((log::gameDir() + L"Hitchrail").c_str(), nullptr);
+    // The real-time stamp keeps two dumps of the same in-game minute apart (the game clock may stand still while the menu is open).
+    SYSTEMTIME st;
+    GetLocalTime(&st);
+    char name[112];
+    std::snprintf(name, sizeof name, "globals_%04d%02d%02d-%02d%02d_real%02d%02d%02d_%s.txt", CLOCK::GET_CLOCK_YEAR(), CLOCK::GET_CLOCK_MONTH(), CLOCK::GET_CLOCK_DAY_OF_MONTH(),
+                  CLOCK::GET_CLOCK_HOURS(), CLOCK::GET_CLOCK_MINUTES(), st.wHour, st.wMinute, st.wSecond, label);
+    const std::wstring path = log::gameDir() + L"Hitchrail\\" + std::wstring(name, name + std::char_traits<char>::length(name));
     FILE* f = _wfopen(path.c_str(), L"w");
     if (!f) {
         HR_ERROR("Globals dump: could not create %s", name);

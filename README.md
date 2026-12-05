@@ -19,7 +19,7 @@ Hitchrail needs nothing else: no .NET, no Visual C++ runtime, no MinGW DLLs.
 
 ## Uninstall
 
-Delete `Hitchrail.asi`, `Hitchrail.ini`, `Hitchrail.log`, `Hitchrail.old.log` and the `Hitchrail` folder (it holds your stored horses) from the game folder. Hitchrail never edits your save file.
+Delete `Hitchrail.asi`, `Hitchrail.ini`, `Hitchrail.ini.example`, `Hitchrail.log`, `Hitchrail.old.log` and the `Hitchrail` folder (it holds your stored horses) from the game folder. Hitchrail never edits your save file.
 
 ## Story Mode only. Remove before going Online
 
