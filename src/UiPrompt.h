@@ -16,6 +16,9 @@ struct Pressed {
 // Call every frame with what should be visible. Returns which prompt was pressed this frame.
 Pressed tick(bool showStore, bool showList);
 
+// Call when the script thread starts: forget handles of an earlier script instance, create the prompts again.
+void onScriptStart();
+
 // Remove the prompts (script exit).
 void shutdown();
 
