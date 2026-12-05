@@ -124,6 +124,8 @@ Config loadConfig() {
     if (autoStore == "0" || autoStore == "1") cfg.autoStore = autoStore == "1";
     else cfg.warnings.push_back("AutoStore '" + autoStore + "' is not 0 or 1; using 1");
     cfg.ignoreStoryGate = readString(file, L"IgnoreStoryGate", "0") == "1";  // hidden: only used at log level Debug
+    const std::string det = readString(file, L"StoryGateDetector", "shadow");
+    if (!rotation::parseDetector(det, cfg.storyGateDetector)) cfg.warnings.push_back("StoryGateDetector '" + det + "' is not shadow, on or off; using shadow");
 
     // Hidden debug flag, not in the default INI: writes one dummy record each time the menu opens.
     cfg.writeTestRecord = readString(file, L"WriteTestRecord", "0") == "1";
@@ -168,6 +170,7 @@ bool saveConfig(const Config& cfg) {
     text = ini::setKey(text, "General", "ShowPrompt", cfg.showPrompt ? "1" : "0");
     text = ini::setKey(text, "General", "AutoStore", cfg.autoStore ? "1" : "0");
     text = ini::setKey(text, "General", "IgnoreStoryGate", cfg.ignoreStoryGate ? "1" : "0");
+    text = ini::setKey(text, "General", "StoryGateDetector", rotation::detectorName(cfg.storyGateDetector));
     text = ini::setKey(text, "General", "Profile", cfg.profile);
     static const char* const kLevels[] = {"Error", "Warn", "Info", "Debug"};
     text = ini::setKey(text, "General", "LogLevel", kLevels[static_cast<int>(cfg.logLevel)]);

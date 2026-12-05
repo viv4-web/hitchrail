@@ -200,6 +200,34 @@ static void gates() {
     CHECK(std::string(storyLockedText()) == "Stables aren't open yet");
 }
 
+static void detector() {
+    auto F = [](bool ok, unsigned long long v) { FlagRead f; f.ok = ok; f.value = v; return f; };
+    CHECK(storyFromFlags(F(true, 1), F(true, 1)) == Story::Open);
+    CHECK(storyFromFlags(F(true, 0), F(true, 0)) == Story::Closed);
+    CHECK(storyFromFlags(F(true, 1), F(true, 0)) == Story::Unknown);
+    CHECK(storyFromFlags(F(true, 0), F(true, 1)) == Story::Unknown);
+    CHECK(storyFromFlags(F(true, 2), F(true, 1)) == Story::Unknown);       // not exactly 0 or 1
+    CHECK(storyFromFlags(F(true, 1), F(true, 0xFFFFFFFFull)) == Story::Unknown);
+    CHECK(storyFromFlags(F(true, 0), F(true, 0x100000000ull)) == Story::Unknown);  // upper half set: not 0
+    CHECK(storyFromFlags(F(false, 1), F(true, 1)) == Story::Unknown);      // unreadable
+    CHECK(storyFromFlags(F(true, 1), F(false, 0)) == Story::Unknown);
+    CHECK(flagUnexpected(F(true, 5)) && !flagUnexpected(F(true, 1)) && !flagUnexpected(F(false, 5)));
+    Detector d = Detector::On;
+    CHECK(parseDetector("Shadow", d) && d == Detector::Shadow);
+    CHECK(parseDetector(" ON ", d) && d == Detector::On);
+    CHECK(parseDetector("off", d) && d == Detector::Off);
+    d = Detector::On;
+    CHECK(!parseDetector("1", d) && d == Detector::On);                    // bad text leaves the caller's default
+    CHECK(!parseDetector("", d));
+    // Shadow and Off never change the gate; On follows the detector, and everything but Open is locked.
+    CHECK(gateStory(Detector::Shadow, Story::Open) == Story::Unknown && storyLocked(gateStory(Detector::Shadow, Story::Open), false));
+    CHECK(gateStory(Detector::Off, Story::Open) == Story::Unknown);
+    CHECK(!storyLocked(gateStory(Detector::On, Story::Open), false));
+    CHECK(storyLocked(gateStory(Detector::On, Story::Closed), false));
+    CHECK(storyLocked(gateStory(Detector::On, Story::Unknown), false));
+    CHECK(!storyLocked(gateStory(Detector::Shadow, Story::Closed), true));   // the Debug override still works
+}
+
 int main() {
     ownership();
     tack();
@@ -209,6 +237,7 @@ int main() {
     storeWindow();
     storeNotice();
     gates();
+    detector();
     if (g_failed) {
         std::printf("%d check(s) failed\n", g_failed);
         return 1;

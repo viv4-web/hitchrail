@@ -15,6 +15,10 @@ bool locked();
 // True while the Debug-only "Ignore story gate" setting (Debug log level and IgnoreStoryGate=1) overrides the gate. Default: false.
 bool ignored();
 
+// Log what the detector reads (indices 249 and 35740, 35253 for reference) and what it decides, next to what the gate actually is.
+// Called at script start, 10 s later, and whenever the menu opens. Nothing is read when StoryGateDetector=off.
+void logShadow(const char* why);
+
 // Call every frame: logs the gate state at Debug level on the first call and whenever it changes, and runs the delayed candidate log.
 void tick();
 

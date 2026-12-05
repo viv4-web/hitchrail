@@ -3,6 +3,7 @@
 #include "Config.h"
 #include "Context.h"
 #include "HorseInfo.h"
+#include "GlobalsDump.h"
 #include "Log.h"
 #include "data/PedModels.h"
 #include "natives/natives.h"
@@ -29,10 +30,96 @@ bool startsWithNoCase(const char* s, const char* prefix) {
 }
 }  // namespace
 
+namespace {
+// rot8: two script globals found by diffing dumps (docs/NATIVES.md, "0.1.0-rot8"). Their indices belong to one game build: any other
+// RDR2.exe version leaves the detector Unknown without reading anything.
+constexpr int kFlagA = 249;
+constexpr int kFlagB = 35740;
+constexpr int kFlagRef = 35253;  // logged beside them for reference, not used in the decision
+constexpr const char* kTestedVersion = "1.0.1491.50";
+constexpr ULONGLONG kCacheMs = 500;
+
+struct Reading {
+    bool versionOk = false;
+    rotation::FlagRead a, b, ref;
+    rotation::Story story = rotation::Story::Unknown;
+};
+
+const std::string& exeVersion() {
+    static const std::string v = [] {
+        wchar_t path[MAX_PATH];
+        const DWORD n = GetModuleFileNameW(nullptr, path, MAX_PATH);
+        if (n == 0 || n >= MAX_PATH) return std::string();
+        return log::fileVersion(path);
+    }();
+    return v;
+}
+
+rotation::FlagRead readFlag(int index) {
+    rotation::FlagRead f;
+    unsigned long long v = 0;
+    if (GlobalsDump::readGlobal(index, v)) {
+        f.ok = true;
+        f.value = v;
+    }
+    return f;
+}
+
+Reading readNow() {
+    Reading r;
+    r.versionOk = exeVersion() == kTestedVersion;
+    if (!r.versionOk) return r;  // indices may have moved: do not read, Unknown
+    r.a = readFlag(kFlagA);
+    r.b = readFlag(kFlagB);
+    r.ref = readFlag(kFlagRef);
+    r.story = rotation::storyFromFlags(r.a, r.b);
+    return r;
+}
+
+Reading g_cache;
+ULONGLONG g_cacheAt = 0;
+const Reading& cached() {
+    const ULONGLONG now = GetTickCount64();
+    if (g_cacheAt == 0 || now - g_cacheAt >= kCacheMs) {
+        g_cache = readNow();
+        g_cacheAt = now;
+    }
+    return g_cache;
+}
+
+std::string flagText(const rotation::FlagRead& f) {
+    if (!f.ok) return "unreadable";
+    char buf[32];
+    std::snprintf(buf, sizeof buf, "0x%llx", f.value);
+    return buf;
+}
+}  // namespace
+
 rotation::Story state() {
-    // No detector is known (docs/NATIVES.md, "Story gate"). Unknown counts as locked since rot5. logCandidates() writes what could
-    // become the detector; a build that finds a value that flips between the BEFORE and AFTER saves returns Open here.
-    return rotation::Story::Unknown;
+    // Unknown counts as locked since rot5. Shadow (default) and Off leave the gate as it was; only StoryGateDetector=on lets the two
+    // globals decide, and then anything but exactly Open stays locked.
+    const rotation::Detector mode = config().storyGateDetector;
+    if (mode != rotation::Detector::On) return rotation::Story::Unknown;
+    return rotation::gateStory(mode, cached().story);
+}
+
+static bool ignoring();
+
+void logShadow(const char* why) {
+    const rotation::Detector mode = config().storyGateDetector;
+    if (mode == rotation::Detector::Off) return;
+    g_cacheAt = 0;  // a fresh reading for the log line
+    const Reading& r = cached();
+    // Logged here only (script start, 10 s later, menu open), not on every cache refresh, so a stuck odd value cannot flood the log.
+    if (rotation::flagUnexpected(r.a)) HR_INFO("story gate: unexpected value (index %d = 0x%llx)", kFlagA, r.a.value);
+    if (rotation::flagUnexpected(r.b)) HR_INFO("story gate: unexpected value (index %d = 0x%llx)", kFlagB, r.b.value);
+    const char* actually = ignoring() ? "ignored" : locked() ? "locked" : "open";
+    if (!r.versionOk)
+        HR_INFO("story gate %s: RDR2.exe %s is not the tested %s, not read -> Unknown (gate actually: %s) [%s]", rotation::detectorName(mode),
+                exeVersion().empty() ? "?" : exeVersion().c_str(), kTestedVersion, actually, why);
+    else
+        HR_INFO("story gate %s: %d=%s %d=%s -> %s (gate actually: %s) [%d=%s reference] [%s]", mode == rotation::Detector::On ? "on" : "shadow", kFlagA,
+                flagText(r.a).c_str(), kFlagB, flagText(r.b).c_str(), rotation::storyName(r.story), actually, kFlagRef, flagText(r.ref).c_str(), why);
 }
 
 static bool ignoring() { return config().logLevel == log::Level::Debug && config().ignoreStoryGate; }
@@ -104,17 +191,20 @@ void logCandidates(const char* why) {
 void onScriptStart() {
     g_logged = false;
     g_probeAt = 0;
+    g_cacheAt = 0;
+    logShadow("script start");
+    g_probeAt = GetTickCount64() + 10000;  // the world is not ready at the first frame: again 10 s later
     if (config().logLevel != log::Level::Debug) return;
     logCandidates("script start");
-    g_probeAt = GetTickCount64() + 10000;  // the world is not ready at the first frame: again 10 s later
 }
 
 void tick() {
-    if (config().logLevel != log::Level::Debug) return;
     if (g_probeAt != 0 && GetTickCount64() >= g_probeAt) {
         g_probeAt = 0;
-        logCandidates("10 s after script start");
+        logShadow("10 s after script start");
+        if (config().logLevel == log::Level::Debug) logCandidates("10 s after script start");
     }
+    if (config().logLevel != log::Level::Debug) return;
     const rotation::Story s = state();
     const bool ign = ignoring();
     if (g_logged && s == g_last && ign == g_lastIgnore) return;

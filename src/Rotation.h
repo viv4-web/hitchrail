@@ -268,6 +268,37 @@ inline bool inEdgeWindow(unsigned long long nowMs, unsigned long long lastEdgeMs
 inline bool playerTransfer(bool oldExists, float oldDistance, bool newExists, float newDistance) {
     return oldExists && newExists && oldDistance <= kTransferRange && newDistance <= kTransferRange;
 }
+// rot8: the story detector reads two script globals (indices 249 and 35740, found by diffing dumps; see docs/NATIVES.md). Pure rules:
+// Open only if both read exactly 1, Closed only if both read exactly 0, anything else (unreadable, another value, one of each) is Unknown.
+// Unknown counts as locked, so a wrong or moved index can only keep Hitchrail out of the way.
+struct FlagRead {
+    bool ok = false;               // the slot could be read
+    unsigned long long value = 0;
+};
+inline bool flagUnexpected(const FlagRead& f) { return f.ok && f.value > 1; }
+inline Story storyFromFlags(const FlagRead& a, const FlagRead& b) {
+    if (!a.ok || !b.ok || a.value > 1 || b.value > 1) return Story::Unknown;
+    if (a.value == 1 && b.value == 1) return Story::Open;
+    if (a.value == 0 && b.value == 0) return Story::Closed;
+    return Story::Unknown;
+}
+// StoryGateDetector in Hitchrail.ini: Shadow logs what the detector says and leaves the gate alone (default), On makes the gate follow it,
+// Off does not read the globals at all.
+enum class Detector { Shadow, On, Off };
+inline bool parseDetector(const std::string& text, Detector& out) {
+    std::string s;
+    for (char c : text)
+        if (c != ' ' && c != '\t') s += static_cast<char>(c >= 'A' && c <= 'Z' ? c + 32 : c);
+    if (s == "shadow") out = Detector::Shadow;
+    else if (s == "on") out = Detector::On;
+    else if (s == "off") out = Detector::Off;
+    else return false;
+    return true;
+}
+inline const char* detectorName(Detector d) { return d == Detector::On ? "on" : d == Detector::Off ? "off" : "shadow"; }
+// What the gate sees: the detector's answer only in On mode.
+inline Story gateStory(Detector d, Story detected) { return d == Detector::On ? detected : Story::Unknown; }
+
 inline const char* storyName(Story s) { return s == Story::Closed ? "closed" : s == Story::Open ? "open" : "unknown"; }
 inline const char* storyLockedText() { return "Stables aren't open yet"; }
 
