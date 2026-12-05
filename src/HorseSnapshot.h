@@ -24,6 +24,12 @@ Result take(int horse);
 // The horse's meta-ped asset layers (GET_META_PED_ASSET_GUIDS + GET_META_PED_ASSET_TINT), empty layers left out.
 std::vector<appearance::Asset> readAssets(int horse);
 
+// Attributes 0..9 (rank, points) of a horse as logged in the rot2 test; the first 8 are restored. Bonding level itself cannot be
+// read (the DB has only setters), so it is not restored; see docs/NATIVES.md.
+constexpr int kAttributeCount = 10;
+constexpr int kAttributesRestored = 8;
+void applyAttributes(int horse, const nlohmann::json& stats, const char* when);
+
 // Delete the horse from the world. True if it is gone afterwards.
 bool removeFromWorld(int horse);
 

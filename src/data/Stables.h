@@ -22,9 +22,9 @@ namespace hr::data {
 
 inline constexpr unsigned kStablehandModel = 0x8649EF17;
 
-// x, y, z: the entrance (where the player stands when the game opens its stable menu); the Hitchrail prompts show within
-// kDeskRange of it. sx, sy: where the stablehand stands, used to spawn a taken-out horse and as the walk target when no
-// stablehand ped is found at runtime (0, 0 = same as the entrance).
+// x, y, z: the point the menu radius (StableRadius) is measured to. sx, sy: the stablehand point, a fixed point near where the
+// worker stands; the Hitchrail prompts show within Context::kDeskRange of it, it is the walk target and the reference for
+// the spawn spot (0, 0 = same as x, y).
 struct StableSite {
     const char* name;
     float x, y, z;

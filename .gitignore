@@ -6,3 +6,6 @@ build/
 # Local game logs pasted in for analysis, never committed
 probe1-Hitchrail.log
 *-Hitchrail.log
+
+# Test logs, never committed
+logs/

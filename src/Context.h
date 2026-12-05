@@ -24,14 +24,17 @@ struct State {
     const char* source = "table";   // what nearestDistance was measured to: "stablehand" (a ped found at runtime) or "table"
     float stableX = 0, stableY = 0, stableZ = 0;  // the point it was measured to
     int stablehand = 0;      // the stablehand ped handle when source is "stablehand", else 0
-    float tableDistance = -1.0f;      // horizontal distance to the nearest stable's entrance point (table), -1 if unknown
+    float tableDistance = -1.0f;      // horizontal distance to the nearest stable's stablehand point (the fixed point in the table), -1 if unknown
     float handX = 0, handY = 0, handZ = 0;  // the stablehand's position: the ped if found, else the table's stablehand point
-    bool atDesk = false;     // on foot, context Ok, and within kDeskRange of the stable entrance: the Hitchrail prompts show
+    bool atDesk = false;     // on foot, context Ok, and within kDeskRange of the stablehand point: the Hitchrail prompts show
 };
 
 // The game opens its stable menu when the player walks into the stable building, not by talking to the worker, so the
-// prompts are tied to the entrance area, not to a 3 m radius around the worker (who gets annoyed at close range).
-constexpr float kDeskRange = 6.0f;  // metres, horizontal
+// prompts are tied to the building area, not to a 3 m radius around the worker (who gets annoyed at close range).
+// rot2 used a 6 m zone around the table's entrance point (-352, 770): the rot2 log shows the player never got within 13 m
+// of it (every F7 press inside the stable was at about (-358, 796), 7 to 9 m from the stablehand point). The zone is now
+// centred on the stablehand point (a fixed point, the worker himself wanders about 15 m).
+constexpr float kDeskRange = 10.0f;  // metres, horizontal
 
 // Re-evaluate now (at most once per frame is enough).
 State evaluate(float stableRadius);
