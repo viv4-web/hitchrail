@@ -2,7 +2,7 @@
 
 A virtual stable for **Red Dead Redemption 2 Story Mode**. The game keeps only four horses. Hitchrail keeps the rest: when you move your saddle to another horse, the horse you took it off can be stored at Hitchrail and taken out again later. You can keep up to 100 (default 50, see Settings). The game's own four-slot stable and your save file are never touched.
 
-> **Status: 0.1.0-rot7, test build, not yet released.** Storing and taking out has had in-game tests up to rot3; the rot4 to rot6 fixes (the extra horse after reload, honour on mounting, the group-only prompts, the store notice) are untested. It works only at log level Debug (Settings > Log level). **Back up your save files before you try it** (see below). See the [CHANGELOG](CHANGELOG.md) and the milestones in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+> **Status: 0.1.0-rot7b, test build, not yet released.** Storing and taking out has had in-game tests up to rot3; the rot4 to rot6 fixes (the extra horse after reload, honour on mounting, the group-only prompts, the store notice) are untested. It works only at log level Debug (Settings > Log level). **Back up your save files before you try it** (see below). See the [CHANGELOG](CHANGELOG.md) and the milestones in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Requirements
 
@@ -47,7 +47,7 @@ Inside or at the stable (on foot, within about 10 m of the stablehand, not in a 
 - **Stored horses:** your horses with the stored date, or "out" while a taken-out horse is in the world. Pick one, then **Take out**: the horse appears on the ground outside, near the stablehand, with the look it was stored with (unverified, see the CHANGELOG). Bonding level cannot be read, but the attribute values that follow it (index 7 looks like the bond) are stored and written back at take out and after saddling (untested). A taken-out horse that you never saddle and that disappears goes back to "stored" (also after a restart of the game).
 - **Auto-store:** see above; Settings > Auto-store.
 - **Story gate:** the game's stables open in Chapter 2. Since rot5 Hitchrail stays out of the way until then: no prompts, store, take-out or auto-store, and F7 shows "Stables aren't open yet" with Settings only. **No detector is known yet, so the gate is locked by default**; the Debug-only Settings > Ignore story gate overrides it for testing (see docs/NATIVES.md).
-- Debug log level only: **Dump script globals** (writes Hitchrail\globals_*.txt, for finding the story gate), **Log story state**, **Log nearby horses** (also Ctrl+menu key), **Clear stored horses** (asks first), Settings > **Ignore story gate**.
+- Debug log level only: **Dump script globals** (writes Hitchrail\globals_*.txt over a few seconds, the menu line shows the progress; for finding the story gate), **Log story state**, **Log nearby horses** (also Ctrl+menu key), **Clear stored horses** (asks first), Settings > **Ignore story gate**.
 
 What is kept: the model (breed), its components other than saddle and tack, the exact look (every asset layer with its tints, since 0.1.0-rot2; older records keep a random coat on take-out), and gender. **Not kept yet:** the name you gave the horse (no way to read it was found, so the breed name is used), bonding level, stats, cores, saddlebag contents.
 

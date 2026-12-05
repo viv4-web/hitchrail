@@ -39,6 +39,8 @@ static bool ignoring() { return config().logLevel == log::Level::Debug && config
 
 bool locked() { return rotation::storyLocked(state(), ignoring()); }
 
+bool ignored() { return ignoring(); }
+
 // Candidate values for the detector, one block in the log. Nothing here changes the game. No unlock or stat hash for the stables or
 // the Hosea mission was found in public sources (the stable mods change the shop catalogue file, not a script flag), so none is
 // invented: the horse-model probe below asks UNLOCK_IS_UNLOCKED / _VISIBLE / _IS_NEW with the horse model hashes, which is a guess

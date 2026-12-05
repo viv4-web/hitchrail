@@ -357,7 +357,9 @@ void activate(int item) {
             notice("Story state written to Hitchrail.log");
             break;
         case DumpGlobals: {
-            notice(GlobalsDump::dump("menu"));
+            HR_INFO("Menu: Dump script globals selected");
+            if (GlobalsDump::start("menu")) notice("Dumping... 0%");
+            else if (GlobalsDump::active()) notice("A dump is already running");
             break;
         }
         case ClearHorses:
@@ -627,7 +629,7 @@ void drawMenu() {
             m.hints = hintsBackSelect();
             break;
         default:
-            m.subtitle = "Horses - " + config().profile;
+            m.subtitle = "Horses - " + config().profile + (StoryGate::ignored() ? " (story gate ignored)" : "");
             for (int r = 0; r < rowCount(); ++r) m.rows.push_back({itemLabel(itemAtRow(r)), "", itemEnabled(itemAtRow(r))});
             if (g_selected >= rowCount()) g_selected = 0;
             m.selected = g_selected;
@@ -670,6 +672,17 @@ void step() {
     HorseLog::tick();
 
     StoryGate::tick();
+
+    // The globals dump reads a few milliseconds per frame; its progress shows in the notice line.
+    GlobalsDump::tick();
+    if (GlobalsDump::active()) {
+        g_notice = "Dumping... " + std::to_string(GlobalsDump::percent()) + "%";
+        g_noticeUntil = GetTickCount64() + 500;
+    }
+    {
+        std::string dumpResult;
+        if (GlobalsDump::takeResult(dumpResult)) notice(dumpResult);
+    }
 
     // A take-out that is running, or that has just finished; the store phases, the "out" upkeep and the auto-store.
     HorseRestore::tick();
@@ -790,7 +803,7 @@ void step() {
                 g_screenId = Screen::Main;
                 g_selected = 0;
                 g_prevEsc = true;
-                HR_INFO("Menu opened (%llu stored horse(s))", static_cast<unsigned long long>(Storage::count()));
+                HR_INFO("Menu opened (%llu stored horse(s))%s", static_cast<unsigned long long>(Storage::count()), StoryGate::ignored() ? ", story gate IGNORED (Debug setting)" : "");
                 UiPrompt::tick(false, false);
                 if (cfg.writeTestRecord) {
                     const bool ok = Storage::upsert(Storage::makeTestRecord());

@@ -9,6 +9,7 @@
 
 #include "Config.h"
 #include "Log.h"
+#include "GlobalsDump.h"
 #include "Menu.h"
 #include "StableOps.h"
 #include "StoryGate.h"
@@ -44,6 +45,7 @@ void scriptMain() {
         hr::Storage::load();
         hr::StableOps::onScriptStart();
         hr::UiPrompt::onScriptStart();
+        hr::GlobalsDump::abort();
         hr::StoryGate::onScriptStart();
         for (;;) {
             hr::Menu::tick();  // never throws
