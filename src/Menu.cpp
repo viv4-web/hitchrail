@@ -372,7 +372,7 @@ const char* kLevelNames[] = {"Error", "Warn", "Info", "Debug"};
 std::string settingLabel(int s) {
     switch (s) {
         case SetProfile: return "Profile";
-        case SetRadius: return "Stable radius";
+        case SetRadius: return "Radius";
         case SetMaxHorses: return "Max stored horses";
         case SetMenuKey: return "Menu key";
         case SetPrompt: return "Stablehand prompts";
@@ -402,9 +402,9 @@ std::string settingValue(int s) {
 
 const char* settingDescription(int s) {
     switch (s) {
-        case SetProfile: return profileIsNew() ? "Start a fresh stable for a new playthrough." : "Which stable your horses are kept in.";
-        case SetRadius: return "How close to a stable you must be.";
-        case SetMaxHorses: return "How many horses your stable keeps.";
+        case SetProfile: return profileIsNew() ? "Start a fresh Hitchrail for a new playthrough." : "Which Hitchrail your horses are kept in.";
+        case SetRadius: return "How close to the stablehand you must be.";
+        case SetMaxHorses: return "How many horses Hitchrail keeps.";
         case SetMenuKey: return "Key that opens this menu.";
         case SetPrompt: return "Show the prompts at the stablehand.";
         case SetAutoStore: return "Store a horse you took your saddle off when you leave it.";
@@ -486,7 +486,7 @@ void activateConfirm(int row) {
         return;
     }
     const int n = StableOps::clearAll();
-    notice(std::to_string(n) + " stored horse(s) cleared");
+    notice(n < 0 ? std::string("A horse is being stored, try again in a moment") : std::to_string(n) + " stored horse(s) cleared");
     g_screenId = Screen::Main;
 }
 
@@ -501,6 +501,10 @@ void saveSettings() {
         g_edit.profile = slug == profile::slug(config().profile) ? config().profile : profile::displayName(slug);
     }
     const bool switching = profile::slug(g_edit.profile) != profile::slug(config().profile);
+    if (switching && StableOps::busy()) {
+        notice("A horse is being stored, try again in a moment");
+        return;
+    }
 
     // Write the INI first: if that fails nothing else changes, so the stable and the INI never disagree.
     if (!saveConfig(g_edit)) {
@@ -751,7 +755,7 @@ void step() {
                 UiPrompt::tick(false, false);
                 if (cfg.writeTestRecord) {
                     const bool ok = Storage::upsert(Storage::makeTestRecord());
-                    notice(ok ? "Test record written (WriteTestRecord=1)" : Storage::full() ? "Stable is full, test record refused" : "Test record FAILED, see Hitchrail.log");
+                    notice(ok ? "Test record written (WriteTestRecord=1)" : Storage::full() ? "Hitchrail is full, test record refused" : "Test record FAILED, see Hitchrail.log");
                 }
             } else {
                 notice(refusal(s));

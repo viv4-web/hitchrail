@@ -220,7 +220,7 @@ const char* message(Reason reason) {
         case Reason::Mission: return "Not during a mission";
         case Reason::Wanted: return "Not while wanted";
         case Reason::NotOnFoot: return "Dismount first";
-        case Reason::NotNearStable: return "Go to a stable";
+        case Reason::NotNearStable: return "Go to a stablehand";
     }
     return "";
 }

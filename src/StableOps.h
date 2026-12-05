@@ -39,7 +39,10 @@ bool takeNotice(std::string& text);
 void markOut(const std::string& recordId, int handle);
 bool isOut(const std::string& recordId);
 
-// Debug-only: delete every record of the active profile. Returns how many were removed.
+// True when the temp horse is a former saddle horse that has not been stored yet (Take out would replace it as the temp horse).
+bool formerHorsePending();
+
+// Debug-only: delete every record of the active profile. Returns how many were removed, or -1 while a horse is being stored.
 int clearAll();
 
 }  // namespace hr::StableOps

@@ -79,6 +79,16 @@ void debugLine(const char* what, const rotation::Facts& f) {
 
 std::string labelOf(Ped h) { return h != 0 && ENTITY::DOES_ENTITY_EXIST(h) ? horse::label(ENTITY::GET_ENTITY_MODEL(h)) : "Horse"; }
 
+enum class Phase { Idle, Walking, Fading };
+struct Job {
+    Phase phase = Phase::Idle;
+    Ped horse = 0;
+    std::string recordId, name;
+    bool reuse = false;  // the record already existed as "out"
+    ULONGLONG since = 0;
+};
+Job g_job;
+
 // ---- "out" records: record id -> the horse that was taken out ---------------------------------------------------
 std::map<std::string, rotation::OutTracker> g_out;
 ULONGLONG g_lastOutCheck = 0;
@@ -91,6 +101,7 @@ void outUpkeep() {
     for (const storage::HorseRecord& r : Storage::data().horses)
         if (stateOf(r) == rotation::kStateOut) outIds.push_back(r.id);
     for (const std::string& id : outIds) {
+        if (g_job.phase != Phase::Idle && id == g_job.recordId) continue;  // a store job is working on this record
         const storage::HorseRecord* rec = Storage::find(id);
         if (!rec) continue;
         const std::string name = rec->name;
@@ -123,35 +134,22 @@ void outUpkeep() {
         }
     }
     for (auto it = g_out.begin(); it != g_out.end();) {  // forget trackers whose record is gone
+        if (g_job.phase != Phase::Idle && it->first == g_job.recordId) { ++it; continue; }
         const storage::HorseRecord* rec = Storage::find(it->first);
         it = (rec && stateOf(*rec) == rotation::kStateOut) ? std::next(it) : g_out.erase(it);
     }
 }
 
 // ---- The store job --------------------------------------------------------------------------------------------
-enum class Phase { Idle, Walking, Fading };
-struct Job {
-    Phase phase = Phase::Idle;
-    Ped horse = 0;
-    std::string recordId, name;
-    bool reuse = false;  // the record already existed as "out"
-    ULONGLONG since = 0;
-};
-Job g_job;
-
 void rollback(const char* why) {
     if (g_job.horse != 0 && ENTITY::DOES_ENTITY_EXIST(g_job.horse)) {
         ENTITY::RESET_ENTITY_ALPHA(g_job.horse);
         TASK::CLEAR_PED_TASKS(g_job.horse, false, false);
     }
-    bool undone = false;
-    if (g_job.reuse) {
-        undone = setState(g_job.recordId, rotation::kStateOut);
-    } else {
-        undone = Storage::remove(g_job.recordId);
-    }
+    // A reused record was never changed (it stays "out" until the horse is gone), so only a new record is removed.
+    const bool undone = g_job.reuse ? true : Storage::remove(g_job.recordId);
     HR_WARN("Store: %s; record '%s' %s", why, g_job.recordId.c_str(), undone ? "rolled back" : "COULD NOT be rolled back");
-    notify(undone ? g_job.name + " could not be stored, it stays with you" : g_job.name + " could not be stored; it is also in your stable file");
+    notify(undone ? g_job.name + " could not be stored, it stays with you" : g_job.name + " could not be stored; it is also in your Hitchrail file");
     g_job = Job{};
 }
 
@@ -167,7 +165,10 @@ void finishStore() {
         return;
     }
     HR_INFO("Store: '%s' stored at Hitchrail (record '%s')", g_job.name.c_str(), g_job.recordId.c_str());
-    if (g_job.reuse) g_out.erase(g_job.recordId);
+    if (g_job.reuse) {
+        g_out.erase(g_job.recordId);
+        if (!setState(g_job.recordId, rotation::kStateStored)) HR_WARN("Store: could not mark '%s' stored; it is reset to stored at the next check", g_job.recordId.c_str());
+    }
     notify(g_job.name + " stored at Hitchrail");
     g_job = Job{};
 }
@@ -224,9 +225,10 @@ void autoTick() {
         case rotation::AutoAction::Store: {
             debugLine("auto-store", f);
             std::string msg;
-            if (busy() || !beginStore(cand, false, msg)) {
-                if (!msg.empty()) notify(msg);
-                HR_INFO("Auto-store of horse %d not done: %s", cand, msg.empty() ? "another store is running" : msg.c_str());
+            if (busy()) break;  // try again on the next check
+            if (!beginStore(cand, false, msg)) {
+                notify(msg);
+                HR_INFO("Auto-store of horse %d not done: %s", cand, msg.c_str());
             }
             g_auto.candidate = 0;
             break;
@@ -258,8 +260,8 @@ Target findTarget() {
     if (isNear(temp)) {
         const rotation::Verdict v = rotation::check(readFacts(temp));
         t.horse = temp;
-        t.ok = v == rotation::Verdict::Ok;
-        if (!t.ok) t.message = rotation::refusalText(v);
+        t.ok = v == rotation::Verdict::Ok && PED::_GET_RIDER_OF_MOUNT(temp, false) == 0;
+        if (!t.ok) t.message = v != rotation::Verdict::Ok ? rotation::refusalText(v) : "Get off the horse first.";
         return t;
     }
     if (isNear(saddle)) {
@@ -291,6 +293,11 @@ bool beginStore(int horseHandle, bool walk, std::string& message) {
         HR_INFO("Store refused: %s (%s)", message.c_str(), verdictName(v));
         return false;
     }
+    if (PED::_GET_RIDER_OF_MOUNT(horseHandle, false) != 0) {
+        message = "Get off the horse first.";
+        HR_INFO("Store refused: the horse is being ridden");
+        return false;
+    }
     Job job;
     job.horse = horseHandle;
     job.name = labelOf(horseHandle);
@@ -302,11 +309,6 @@ bool beginStore(int horseHandle, bool walk, std::string& message) {
     if (!outId.empty() && Storage::find(outId)) {
         job.reuse = true;
         job.recordId = outId;
-        if (!setState(outId, rotation::kStateStored)) {
-            message = "Could not save the stable file, your horse stays with you";
-            HR_ERROR("Store failed: could not mark '%s' stored", outId.c_str());
-            return false;
-        }
     } else {
         if (Storage::full()) {
             message = "Hitchrail is full (" + std::to_string(Storage::count()) + " of " + std::to_string(config().maxHorses) + ")";
@@ -330,7 +332,7 @@ bool beginStore(int horseHandle, bool walk, std::string& message) {
             return false;
         }
         if (!Storage::upsert(snap.record)) {
-            message = "Could not save the stable file, your horse stays with you";
+            message = "Could not save the Hitchrail file, your horse stays with you";
             HR_ERROR("Store failed: the record could not be written, horse kept");
             return false;
         }
@@ -377,12 +379,22 @@ void markOut(const std::string& recordId, int handle) {
     HR_INFO("Out: record '%s' is out with horse %d", recordId.c_str(), handle);
 }
 
+bool formerHorsePending() {
+    const Player player = PLAYER::PLAYER_ID();
+    const Ped temp = PLAYER::_GET_TEMP_PLAYER_HORSE(player);
+    if (temp == 0 || !ENTITY::DOES_ENTITY_EXIST(temp) || temp == PLAYER::_GET_SADDLE_HORSE_FOR_PLAYER(player)) return false;
+    for (const auto& [id, tr] : g_out)
+        if (tr.handle == temp) return false;  // a horse taken out earlier, not a former saddle horse
+    return true;
+}
+
 bool isOut(const std::string& recordId) {
     const storage::HorseRecord* r = Storage::find(recordId);
     return r && stateOf(*r) == rotation::kStateOut;
 }
 
 int clearAll() {
+    if (busy()) return -1;
     std::vector<std::string> ids;
     for (const storage::HorseRecord& r : Storage::data().horses) ids.push_back(r.id);
     int n = 0;

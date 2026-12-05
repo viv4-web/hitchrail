@@ -98,7 +98,7 @@ std::string spawn(Ped& out) {
     // treats it like a horse the player just took the saddle off.
     const BOOL temp = PLAYER::SET_PED_AS_TEMP_PLAYER_HORSE(player, horse);
     const Ped tempNow = PLAYER::_GET_TEMP_PLAYER_HORSE(player), saddle = PLAYER::_GET_SADDLE_HORSE_FOR_PLAYER(player);
-    HR_INFO("take out: SET_PED_AS_TEMP_PLAYER_HORSE(player, %d) -> %d; _GET_TEMP_PLAYER_HORSE=%d _GET_SADDLE_HORSE_FOR_PLAYER=%d", horse, temp, tempNow, saddle);
+    HR_DEBUG("rotation: take out: SET_PED_AS_TEMP_PLAYER_HORSE(player, %d) -> %d: handle=%d saddle=%d temp=%d", horse, temp, horse, saddle, tempNow);
     if (saddle == horse) return deleteSpawned(horse) ? "The game made the horse your saddle horse, so it was removed" : "The horse became your saddle horse and could not be removed";
     if (tempNow != horse) HR_WARN("take out: the game did not report the new horse as the temp horse (temp=%d); the horse stays, check the log", tempNow);
 
@@ -125,6 +125,15 @@ bool start(const storage::HorseRecord& record, std::string& why) {
         why = record.name + " is already out";
         HR_INFO("Take out refused: '%s' is already out", record.id.c_str());
         return false;
+    }
+    if (StableOps::formerHorsePending()) {
+        why = "Store the horse you just took your saddle off first.";
+        HR_INFO("Take out refused: a former saddle horse is still the temp horse");
+        return false;
+    }
+    {
+        const Player pl = PLAYER::PLAYER_ID();
+        HR_DEBUG("rotation: take out start: saddle=%d temp=%d", PLAYER::_GET_SADDLE_HORSE_FOR_PLAYER(pl), PLAYER::_GET_TEMP_PLAYER_HORSE(pl));
     }
     unsigned model = 0;
     if (!horse::parseHash(record.model, model) || model == 0) {
