@@ -14,6 +14,9 @@ From the Chapter 2 run (logs/ch2-hosea.log, rot3 build): in a mission (raw `GET_
 - **Auto-store only after a transfer the player made at a stable:** when the saddle moves off a horse, the player must be on foot at a stable with control on, no mission or mission edge, and both horses within 10 m. Otherwise `auto-store: horse N will NOT be auto-stored: <why>`. The getters of a story swap look the same as a player transfer (rot3 Ch2 log: old horse 0.8 m, new saddle horse 1.0 m), so the data alone cannot tell them apart: the mission checks and the stable-zone rule are the guard, and no horse is auto-stored away from a stable.
 - **F7 opens the menu anywhere** (not online, dead or in a cutscene): away from a stable, mounted, in a mission or with the gate closed it shows only Settings, the Debug tools and Close (plus "Stables aren't open yet" while the gate is closed). Store, Stored horses and Take out still need a stable.
 
+- Reviewer fixes: stale-record upkeep (`outUpkeep`) is also off while the gate is locked; store checks use the cached `Context::update`.
+- Known limit: a settings-only menu opened mid-mission or mounted freezes game input while open (Esc/F7/B closes it).
+
 ### Added
 - Debug item **Log story state**, run automatically at script start and 10 s later (Debug level): in-game date and time, mission flags, player model, nearest stable and the stablehand's blip, and a probe of `UNLOCK_IS_UNLOCKED` / `_IS_VISIBLE` / `_UNLOCK_IS_NEW` with every horse model hash. No unlock or stat hash for the stables was found in public sources, so none is invented; the horse-model probe is a guess (see docs/NATIVES.md).
 

@@ -347,7 +347,7 @@ void recreatedTick() {
 // the player has ridden off, so those two do not count for it. (Ch2 test: the story swapped the player's horse during a mission and
 // auto-store stored the story horse.)
 std::string storeBlock(bool forAuto) {
-    const Context::State s = Context::evaluate(config().stableRadius);
+    const Context::State s = Context::update(config().stableRadius);
     using R = Context::Reason;
     switch (s.reason) {
         case R::Online:
@@ -390,7 +390,7 @@ void vetCandidate() {
     const bool oldEx = cand != 0 && ENTITY::DOES_ENTITY_EXIST(cand), newEx = saddleNow != 0 && ENTITY::DOES_ENTITY_EXIST(saddleNow);
     const float od = oldEx ? dist(ENTITY::GET_ENTITY_COORDS(cand, true, false), pp) : -1.0f;
     const float nd = newEx ? dist(ENTITY::GET_ENTITY_COORDS(saddleNow, true, false), pp) : -1.0f;
-    const Context::State s = Context::evaluate(config().stableRadius);
+    const Context::State s = Context::update(config().stableRadius);
     std::string why;
     if (s.reason != Context::Reason::Ok) why = std::string("the player is not at a stable on foot with control on (") + Context::name(s.reason) + ")";
     else if (rotation::inEdgeWindow(GetTickCount64(), Context::lastMissionEdgeMs())) why = "a mission started or ended less than 10 s ago";
@@ -586,7 +586,7 @@ bool beginStore(int horseHandle, bool walk, std::string& message) {
 
 void tick() {
     jobTick();
-    outUpkeep();
+    if (!StoryGate::locked()) outUpkeep();  // locked: Hitchrail touches no record
     autoTick();
     recreatedTick();
     if (g_reapply.horse != 0 && GetTickCount64() >= g_reapply.at) {
