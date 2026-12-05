@@ -1,5 +1,5 @@
 #pragma once
-// Read-only horse logging (0.1.0-log1). Nothing here stores, deletes, spawns or changes any horse; it only
+// Read-only horse logging (Debug tool, from 0.1.0-log1). Nothing here stores, deletes, spawns or changes any horse; it only
 // calls getters and writes them to Hitchrail.log (Info level, lines start "horselog:"). Purpose: find out which
 // getter tells the player's own (owned, saddled) horse from a temporary one (unsaddled former horse, stolen
 // horse), and which components are saddle and tack. Debug log level only.

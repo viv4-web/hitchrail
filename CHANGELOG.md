@@ -4,6 +4,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [0.1.0-rot1] - unreleased (rotation build, test build)
+
+### Added
+- **Rotation model:** Hitchrail stores only the temporary horse the player just took the saddle off (`handle == _GET_TEMP_PLAYER_HORSE`, not the saddle horse, exists, alive, has components; read again at the moment of storing). Refusals: "Move your saddle to another horse first." and "Only the horse you just took your saddle off can be stored."
+- **Stablehand prompts** (within ~3 m of S_M_M_LiveryWorker_01, table point and radius as fallback): "Store at Hitchrail" (only when a horse can be stored, within 15 m) and "Stored horses". F7 menu and Settings stay.
+- **Store at Hitchrail:** the horse walks toward the stablehand ~3 s, fades, is deleted; rolled back on any failure. **Take out:** spawns beside the stablehand as a temporary, unsaddled horse (`SET_PED_AS_TEMP_PLAYER_HORSE`), walking toward the player.
+- **"out" records:** kept until the horse becomes the saddle horse (dropped) or vanishes unsaddled (back to stored, also after a restart). Counts for the duplicate check.
+- **Auto-store** (Settings, default on): a former saddle horse is stored when the player is more than 50 m away.
+- **Tack-free fingerprint** (model + gender + components that are not saddle or tack); old records are covered by hash.
+- **Story gate** wiring ("Stables aren't open yet", Debug override "Ignore story gate"); no reliable detector found, so not enforced.
+- Debug: "Clear stored horses for this profile" (with confirm). `tests/rotation_test.cpp`.
+
+### Changed
+- Store and Retrieve are now "Store at Hitchrail" and "Take out"; the "Hitchrail stable" prompt is replaced by the two stablehand prompts. Storing and taking out still work only at log level Debug.
+- Release is gone from the menu (no record deletion except the Debug clear). Swap is gone.
+
+### Removed
+- The release probe and the PERSCHAR / taming-state logging (they gave no usable values).
+
 ## [0.1.0-log1] - unreleased (read-only logging build)
 
 ### Added

@@ -4,7 +4,7 @@ Hitchrail is one `Hitchrail.asi` plus `Hitchrail.ini`. Stored horses live as JSO
 
 ## How it works
 
-A *virtual stable*: storing a horse snapshots it through public script natives, writes a JSON record and removes the horse. Retrieving spawns the model, applies the record and makes it the active horse. The game's native stable (1 ridden + 3 stalls) and the save file are never edited. Nothing is deleted before a successful write; a failed retrieve leaves the record in place.
+A *virtual stable*: Hitchrail stores only *temporary* horses (the rotation flow below). The game's native stable (1 ridden + 3 stalls), the owned-horse slots and the save file are never edited: no native frees a Story Mode slot, but moving the saddle to another horse does, so Hitchrail stores the horse the player just took the saddle off. Nothing is deleted before a successful write; a failed store rolls the record back.
 
 ## Modules (`src/`)
 
@@ -15,11 +15,15 @@ A *virtual stable*: storing a horse snapshots it through public script natives, 
 | `Config` | Reads `Hitchrail.ini` (`MenuKey`, `StableRadius`, `LogLevel`) | M0, M1 |
 | `Log` | `Hitchrail.log`; keeps the previous run as `Hitchrail.old.log` | M0 |
 | `Context` | In Story Mode, alive, on foot, controls on (no cutscene), no mission, not wanted, within `StableRadius` of a stable; logs every change at Debug | M1 |
-| `Menu` | Native-drawn menu (`MenuKey`), notice when Context refuses; Store/Retrieve items are placeholders | M1 |
+| `Menu` | Native-drawn menu (`MenuKey`), notice when Context refuses, stablehand prompts | M1 |
 | `Storage` + `StorageJson` | `Hitchrail\stable_<slug>.json` per profile, schema 1, atomic write + `.bak`; JSON layer is host-tested | M1 |
 | `Profile` | Manual profiles: one stable file per playthrough, chosen in Settings (no native identifies the save slot, see `docs/NATIVES.md`). `Profile.h` is pure and host-tested; `Storage` lists, creates and switches profiles | M1.2 |
-| `HorseSnapshot` | Read the active horse: model, components, name, gender, bond, cores, stats | stub (M2) |
-| `HorseRestore` | Spawn, apply, set active, wait until valid | stub (M2) |
+| `Rotation.h` | Pure rules: ownership test, tack list, tack-free fingerprint, "out" state machine, auto-store rules, Debug and story gates (host-tested) | rot1 |
+| `StableOps` | Store job (walk, fade, delete, rollback), "out" upkeep, auto-store, gates | rot1 |
+| `HorseSnapshot` | Read a horse into a record without saddle and tack; delete a horse | rot1 |
+| `HorseRestore` | Take out: spawn beside the stablehand, unowned and unsaddled, temp horse | rot1 |
+| `StoryGate` | Chapter-2 stables gate; no reliable detector, so Unknown (not enforced) | rot1 |
+| `HorseLog` | Debug tool: getter blocks for every horse near the player | log1 |
 
 ## Key choice: no Script Hook SDK
 
@@ -44,7 +48,7 @@ A *virtual stable*: storing a horse snapshots it through public script natives, 
 
 ## Menu, input and context (M1)
 
-- **Open:** `MenuKey` (default F7; F7 to F11 allowed), or the "Hitchrail stable" prompt (`UiPrompt`, INPUT_CONTEXT_B, a free-standing prompt so the game's own Stable prompt is untouched), read with `GetAsyncKeyState` only while the game window has focus). If `Context` says no, a three-second notice gives the reason ("Go to a stable (nearest: Valentine, 143 m)").
+- **Open:** `MenuKey` (default F7; F7 to F11 allowed), or the stablehand prompts (`UiPrompt`: "Store at Hitchrail" on INPUT_CONTEXT_B, "Stored horses" on INPUT_CONTEXT_X; free-standing prompts so the game's own Stable prompt is untouched), read with `GetAsyncKeyState` only while the game window has focus). If `Context` says no, a three-second notice gives the reason ("Go to a stable (nearest: Valentine, 143 m)").
 - **While open:** all game controls are disabled each frame (`DISABLE_ALL_CONTROL_ACTIONS`) and the menu reads the *frontend* controls with `IS_DISABLED_CONTROL_JUST_PRESSED`, which cover keyboard (arrows, Enter, Backspace) and controller (D-pad, A, B). The menu closes by itself if Context stops allowing it.
 - **Style (M1.1):** layout is in design pixels for a 1080-high screen (`Layout.h`, host-tested at 1080p, 1440p and ultrawide); the screen size comes from `GET_SCREEN_RESOLUTION`. Game textures (`generic_textures`, `menu_textures`, see NATIVES.md) are requested while the menu is open and released on close; if a dictionary does not load in 3 s, that part falls back to plain rectangles and a warning is logged. `PlainMenu=1` forces the fallback. Text is plain by default (no font tags; `FontTitle`/`FontHeader`/`FontBody` are an opt-in, unverified experiment, see NATIVES.md).
 - **Scene (M1.4):** `MenuScene.h` builds the menu as drawing primitives in design pixels (panel, frame, rows, divider, description, hints, notice); `Menu.cpp` only turns them into natives. `tests/scene_test.cpp` checks, at four resolutions, that no text leaves its box or the panel, hints do not overlap, and no drawn string contains `<` or `>`. `tools/scene_dump.cpp` + `tools/render_scene.py` render a preview PNG of the real geometry. Text is plain by default (`TextMarkup.h`).
@@ -71,12 +75,18 @@ A *virtual stable*: storing a horse snapshots it through public script natives, 
 
 `WriteTestRecord=1` under `[General]` in `Hitchrail.ini` (not in the default file) writes one dummy record (fixed id `00000000-test-record`, replaced rather than added) each time the menu opens. Use it to check the round trip: open the menu, restart the game with the flag at 0, and "Stored horses (1)" plus a `Storage: loaded 1 stored horse(s)` log line show the file was read back.
 
-## Store and retrieve (M2)
+## Rotation: store and take out (rot1)
 
-- `HorseSnapshot` reads the player's saddle horse into a `HorseRecord` (and deletes a horse from the world). `StableOps` runs Store in two halves: `store()` writes the record, then `completeStore()` deletes the horse one frame later, after the notice was drawn; if deletion fails the record is rolled back, so a horse never exists twice or not at all. `release()` deletes a record.
-- `HorseRestore` is a small state machine (`start`, `tick` every frame, `takeResult`): request the model, spawn, outfit, components, claim as saddle horse, read it back, then remove the record. Any failure deletes the spawned horse and keeps the record.
-- The menu has five screens (Main, Settings, Stored, Detail, Confirm); all are built by `MenuScene.h` and host-tested for overflow, including a full 10-row list page.
-- `HorseInfo.h` and `data/PedModels.h` (generated, `tools/gen_ped_models.py`) are pure and tested on the host.
+**Ownership test** (from the log1 captures, backup save). A horse is storable only if `handle == _GET_TEMP_PLAYER_HORSE` **and** `handle != _GET_SADDLE_HORSE_FOR_PLAYER` **and** it exists, is alive and has components. All three getters are read again at the moment of storing, never cached. Everything else is refused; stall and display copies are never touched.
+
+- **Store at Hitchrail** (`StableOps::beginStore`): test, fingerprint check, record written (atomic), then the horse walks toward the stablehand ~3 s (`TASK_GO_TO_ENTITY`), fades (`SET_ENTITY_ALPHA`) and is deleted. If the test fails on the way, someone mounts the horse, or the delete fails, the record is rolled back. Notice: "<breed> stored at Hitchrail".
+- **Fingerprint:** model + gender + sorted components that are not saddle or tack (shop categories `0xEFB31921`, `0xBAA7E618`, `0x17CEB41A`, `0x80451C25`, plus the known tack hashes for old records, which have no categories). Computed from the record each time, so old records count too. Refused if a record with the same fingerprint is stored **or out**.
+- **Take out** (`HorseRestore`): `CREATE_PED` beside the stablehand, outfit and non-tack components, then `SET_PED_AS_TEMP_PLAYER_HORSE(player, horse)` (result and getters logged) so the game treats it like a horse the player just took the saddle off. No `_SET_PED_AS_SADDLE_HORSE_FOR_PLAYER`, no ownership. It walks toward the player and is released with `SET_ENTITY_AS_NO_LONGER_NEEDED` so the game may clean it up.
+- **"out" records:** the record stays, `stats.state = "out"`, until the horse becomes the saddle horse (record dropped: the game owns it) or is gone for two checks in a row while not saddled (record back to "stored"). An "out" record with no horse in this session (a new session, another profile) goes back to "stored". Storing an "out" horse again reuses its record (no duplicate, no new record).
+- **Auto-store** (`Rotation.h` `autoStep`, Settings, default on): when the saddle horse changes from A to another horse, A becomes the candidate. When A passes the test: notice "<breed> is no longer yours. It will be stored at Hitchrail when you leave."; when the player is more than 50 m away and A still passes, it is stored (no walk). Only former saddle horses; never a stolen horse the player never saddled; never from memory. A candidate that never passes is forgotten after 15 s.
+- **Debug gate:** storing, taking out and auto-store work only at log level Debug until the flow is confirmed in the game. **Story gate:** `StoryGate` returns Unknown (no reliable detector, docs/NATIVES.md), so it is not enforced; "Ignore story gate" (Debug) exists for when it is.
+- The menu has five screens (Main, Settings, Stored, Detail, Confirm); all are built by `MenuScene.h` and host-tested for overflow.
+- `HorseInfo.h`, `Rotation.h` and `data/PedModels.h` (generated, `tools/gen_ped_models.py`) are pure and tested on the host.
 
 ## Loading and safety
 
@@ -91,7 +101,7 @@ A *virtual stable*: storing a horse snapshots it through public script natives, 
 | --- | --- |
 | M0 | Repo, CI, empty ASI that logs |
 | M1 | Context detection, menu shell, storage |
-| M2 (v0.1) | Store and retrieve: model, coat, name, gender |
+| M2 (v0.1) | Store and take out (rotation): model, coat, gender |
 | M3 (v0.2) | Tack and gear |
 | M4 (v0.3) | Bond, core values, stats, saddlebags where possible |
 | M5 (v1.0) | Mission lock, edge cases, INI polish, docs, Nexus mirror |

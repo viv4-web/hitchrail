@@ -187,3 +187,26 @@ Needs: detect the player selling or giving up a horse in the game's stable menu,
 ## 0.1.0-log1: ownership evidence (read-only)
 
 probe1 (Vivek, 2026-12-05) showed: for the saddled, owned Arabian White `_GET_TEMP_PLAYER_HORSE`=0, `GET_MOUNT_OWNED_BY_PLAYER`=0, `_GET_PLAYER_OWNER_OF_MOUNT`=0 (player id is also 0, so 0 is ambiguous), `_GET_PERSCHAR_INDEX_FROM_PED_INDEX`=0, and `_GET_CATEGORY_OF_COMPONENT_AT_INDEX(horse, i, 0)`=0 for all 12 components. So none of those separates owned from temporary yet. The `horselog:` blocks log the other candidates side by side for an owned, an unsaddled former and a stolen horse; the ownership test is chosen from those values. Stable-hand ped: `S_M_M_LiveryWorker_01`.
+
+## 0.1.0-rot1: rotation (all UNTESTED in game except the log1 getters)
+
+- Ownership test: `_GET_TEMP_PLAYER_HORSE`, `_GET_SADDLE_HORSE_FOR_PLAYER` (log1 captures, see above). `_GET_PLAYER_OWNER_OF_MOUNT` returns 255 for "no owner" and 0 for the player; PERSCHAR index was 0 and `valid(0)=0` for every horse, taming state 0 everywhere: dropped.
+- Saddle and tack by `_GET_SHOP_ITEM_COMPONENT_CATEGORY(component, _GET_META_PED_TYPE, false)`: `0xEFB31921` (component `0x18BB6B30`), `0xBAA7E618` (`0xC76C46D9`, twice), `0x17CEB41A` (`0x41D52CD8`), `0x80451C25` (`0xC019F804`). The horse's own remaining component was `0xCFEDE17C`.
+- Take out: `PLAYER::SET_PED_AS_TEMP_PLAYER_HORSE(player, horse)` (result logged), `TASK::TASK_GO_TO_ENTITY`, `TASK::TASK_FOLLOW_NAV_MESH_TO_COORD` (fallback), `ENTITY::SET_ENTITY_ALPHA` / `RESET_ENTITY_ALPHA`, `ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED`.
+- Prompts: `INPUT_CONTEXT_B` `0x3B24C470` (F) and `INPUT_CONTEXT_X` `0xE3BF959B` (R), femga/rdr3_discoveries Controls/README.md at commit 477aaac.
+- Game observation: while the saddle moves, the old horse reports 0 components for a moment, and mounting a stolen horse makes it briefly the temp horse with saddle = 0. Hence "has components" in the test, and auto-store watches only former saddle horses.
+
+### Story gate: can a script tell that the stables are open? (research, not found)
+
+Searched the pinned native DB (alloc8or/rdr3-nativedb-data e8558ab, `src/natives/natives.h`) for anything that says "Chapter 2 / the stables are unlocked":
+
+| Option | What it would need | Verdict |
+| --- | --- | --- |
+| Chapter or story-progress native | none exists in the DB | not available |
+| Mission completion flag or stat | `STATS::STAT_ID_GET_*` needs a stat id, `UNLOCK_IS_UNLOCKED` needs an unlock hash; none for the stable or the Hosea mission is documented in the DB | cannot be used without a source for the hash; guessing one would give a gate that looks right and is not |
+| `MISC::GET_MISSION_FLAG` | true only while a mission runs | does not say whether a mission was done |
+| Stable blip on the map | blips cannot be enumerated (only `GET_BLIP_FROM_ENTITY` for an entity); the stable blips are not on the stablehand entity as far as known | not reliable |
+| The game's own stable prompt being active | prompts of other scripts cannot be read | not available |
+| Presence of the stablehand ped | the stablehand is probably in the world before the unlock too | not a signal |
+
+Confidence that none of these is usable today: high for the first, second-to-last and last rows (no native), medium for the unlock/stat rows (a hash may exist in game scripts that is not in this DB). Result: `StoryGate::state()` returns Unknown and the gate is **not enforced**. Everything around it is built (prompts hidden, "Stables aren't open yet" menu, auto-store off, Debug-only "Ignore story gate", Debug log of the gate state on load and on change), so a detector only has to change `StoryGate.cpp`. To find one, compare two fresh Chapter 2 saves (before and after the Hosea mission) with a candidate hash logged in both.

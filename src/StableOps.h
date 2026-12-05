@@ -1,30 +1,48 @@
 #pragma once
-// Store and release, the two stable operations that are a single step (Retrieve is HorseRestore, it needs
-// several frames). Store is in two halves so the notice can be on screen before the horse leaves the world:
-//   1. store():         snapshot the horse and write the record (atomic). The horse is still there.
-//   2. completeStore(): delete the horse from the world; if that fails the record is rolled back.
-// Anything that fails leaves the horse in the world, with a message saying why.
+// The rotation flow (see Rotation.h for the rules). Hitchrail stores only the TEMPORARY horse the player just took the
+// saddle off: handle == _GET_TEMP_PLAYER_HORSE, handle != _GET_SADDLE_HORSE_FOR_PLAYER, exists, alive, has components.
+// The three getters are read again at the moment of storing, never cached.
+//
+//   beginStore(horse, walk)  checks, writes the record (atomic), then (walk) the horse walks toward the stablehand for
+//                            about 3 s, fades and is deleted; or (no walk, auto-store) is deleted at once. If the horse
+//                            stops passing the test on the way, or cannot be deleted, the record is rolled back.
+//   tick()                   call every frame: the store phases, the upkeep of "out" records and the auto-store.
+//
+// Everything here uses natives that have not been tried in the game yet; each step is logged.
 
 #include <string>
 
 namespace hr::StableOps {
 
-struct Outcome {
-    bool ok = false;
-    std::string message;  // notice text: "<name> stored" on success, the reason otherwise
-    std::string id;       // the new record's id
-    int horse = 0;        // the ped to remove in completeStore
+// Storing and taking out are allowed only at log level Debug (the Debug gate) and when the story gate is open.
+bool gateAllows(std::string& message);
+
+struct Target {
+    int horse = 0;          // the horse "Store at Hitchrail" would store (0 if none)
+    bool ok = false;        // it passes the ownership test and is within HorseLog-style 15 m
+    std::string message;    // the refusal text when !ok
 };
+// The temp horse within 15 m if it passes the test; otherwise why not ("Move your saddle..." when the saddle horse is
+// the one nearby, "Only the horse you just took your saddle off can be stored." for anything else).
+Target findTarget();
 
-// Refuses when the stable is full, the horse cannot be read, or a horse with the same fingerprint (model, outfit,
-// components, gender) is already stored.
-Outcome store();
-Outcome completeStore(const Outcome& stored);
+// Start storing `horse`. False with `message` if it is refused (nothing changed then).
+bool beginStore(int horse, bool walk, std::string& message);
+bool busy();
 
-// 0.1.0-log1 is read-only: always false, with the reason in `message`. Store and Retrieve both check it first.
-bool testBuildAllowed(std::string& message);
+void tick();
 
-// Delete the record with this id (after the player confirmed). False with `message` if it cannot be saved.
-bool release(const std::string& id, std::string& message);
+// A notice for the player (stored, no longer yours, back in the list, ...), one per call; false when none is waiting.
+bool takeNotice(std::string& text);
+
+// Take out calls this once the horse exists: marks the record "out" and follows the horse (handle).
+void markOut(const std::string& recordId, int handle);
+bool isOut(const std::string& recordId);
+
+// True when the temp horse is a former saddle horse that has not been stored yet (Take out would replace it as the temp horse).
+bool formerHorsePending();
+
+// Debug-only: delete every record of the active profile. Returns how many were removed, or -1 while a horse is being stored.
+int clearAll();
 
 }  // namespace hr::StableOps

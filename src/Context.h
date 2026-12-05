@@ -23,7 +23,12 @@ struct State {
     float x = 0, y = 0, z = 0;      // player position
     const char* source = "table";   // what nearestDistance was measured to: "stablehand" (a ped found at runtime) or "table"
     float stableX = 0, stableY = 0, stableZ = 0;  // the point it was measured to
+    int stablehand = 0;      // the stablehand ped handle when source is "stablehand", else 0
+    bool atDesk = false;     // on foot and close enough to use the stablehand prompts: within kDeskRange of the stablehand,
+                             // or within StableRadius of the table point when no stablehand was found
 };
+
+constexpr float kDeskRange = 3.0f;  // metres, horizontal
 
 // Re-evaluate now (at most once per frame is enough).
 State evaluate(float stableRadius);

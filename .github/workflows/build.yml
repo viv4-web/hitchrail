@@ -30,6 +30,8 @@ jobs:
           ./settings_test
           g++ -std=c++20 -Wall -Wextra -Isrc tests/horse_info_test.cpp -o horse_info_test
           ./horse_info_test
+          g++ -std=c++20 -Wall -Wextra -Isrc tests/rotation_test.cpp -o rotation_test
+          ./rotation_test
           g++ -std=c++20 -Wall -Wextra -Isrc tests/scene_test.cpp -o scene_test
           ./scene_test
           g++ -std=c++20 -Wall -Wextra -Isrc tools/scene_dump.cpp -o scene_dump

@@ -1,8 +1,8 @@
 # Hitchrail
 
-A virtual stable for **Red Dead Redemption 2 Story Mode**. Store the horse you are riding in a file, bring any stored horse back later at a stable. You can keep up to 100 (default 50, see Settings), and the game's own four-slot stable is never touched.
+A virtual stable for **Red Dead Redemption 2 Story Mode**. The game keeps only four horses. Hitchrail keeps the rest: when you move your saddle to another horse, the horse you took it off can be stored at Hitchrail and taken out again later. You can keep up to 100 (default 50, see Settings). The game's own four-slot stable and your save file are never touched.
 
-> **Status: 0.1.0, test build, not yet released.** Storing and retrieving is in but has only been written against the native DB, not played yet. **Back up your save files before you try it** (see below). See the [CHANGELOG](CHANGELOG.md) and the milestones in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+> **Status: 0.1.0-rot1, test build, not yet released.** Storing and taking out has only been written against the native DB, not played yet, and works only at log level Debug (Settings > Log level). **Back up your save files before you try it** (see below). See the [CHANGELOG](CHANGELOG.md) and the milestones in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Requirements
 
@@ -27,22 +27,33 @@ Mods can get an account banned in RDR Online. **Delete `Hitchrail.asi` (and Scri
 
 ## Back up your saves first
 
-Hitchrail never edits your save file, but it deletes and spawns horses in the live game. This is version 0.1: **copy your save folder (`Documents\Rockstar Games\Red Dead Redemption 2\Profiles\...`) somewhere safe before you use it**, and use it on a backup save at first. If a horse comes back wrong, your stored record is kept (a failed retrieve never deletes it).
+Hitchrail never edits your save file, but it deletes and spawns horses in the live game. This is a test build: **copy your save folder (`Documents\Rockstar Games\Red Dead Redemption 2\Profiles\...`) somewhere safe before you use it**, and use it on a backup save at first. A stored horse's record is written before the horse is removed, and a failed store puts everything back.
+
+## How it works: rotation
+
+The game owns four horse slots and Hitchrail never changes them. Hitchrail stores only a **temporary** horse: the one you just took your saddle off. So:
+
+1. Ride a horse you want to keep (a stolen one, say) and move your saddle onto it in the game. Your old horse is no longer yours; the game now treats it as a temporary horse.
+2. Walk to the stablehand and use **Store at Hitchrail**. The horse walks toward the stablehand, fades and is stored. Or just ride away: when you are more than 50 m from it, it is stored automatically (**Auto-store** in Settings, on by default).
+3. Later, **Stored horses > Take out** puts it beside the stablehand, unsaddled, walking toward you. Put your saddle on it in the game and it is yours again, in the game's own slots; Hitchrail then drops its record, so a horse is never both in the game and at Hitchrail.
+
+Rules: the horse you are saddled on and any other horse are refused ("Move your saddle to another horse first." / "Only the horse you just took your saddle off can be stored."). Saddle and tack are never stored, so a taken-out horse comes back bare.
 
 ## Using it
 
-Walk up to a stable (on foot, not in a mission or cutscene, not wanted) and press `F7`, or use the **Hitchrail stable** prompt that appears near the stable. Arrow keys or D-pad to move, Enter or A to select, Esc, Backspace or B to go back. Away from a stable the key shows a short notice instead.
+At the stablehand (on foot, within about 3 m, not in a mission or cutscene, not wanted) two prompts appear: **Store at Hitchrail** (F, only when a horse you just took your saddle off is within 15 m) and **Stored horses** (R). You can also press `F7` near a stable to open the menu (arrow keys or D-pad, Enter or A to select, Esc, Backspace or B to go back); away from a stable the key shows a short notice.
 
-- **Store current horse:** stand within 10 m of your own horse (the one you ride or whistle for; a stolen or borrowed horse is refused). The horse is written to the stable file first, "<name> stored" appears, and only then does the horse leave the world. If anything fails you keep the horse and see why. The stable holds up to **Max stored horses** (Settings, default 50); when it is full, storing shows a notice.
-- **Stored horses:** your horses with the stored date. Pick one, then **Retrieve** or **Release**.
-- **Retrieve:** the horse appears a few metres in front of you and becomes your own horse (whistle works). If your current horse is already out, you are asked to swap: it is stored first, then the other comes out. If it cannot be spawned or claimed, the record stays.
-- **Release:** asks you to confirm, then deletes the record for good.
+- **Store at Hitchrail:** as above. If anything fails the horse stays and you see why. Hitchrail holds up to **Max stored horses** (Settings, default 50).
+- **Stored horses:** your horses with the stored date, or "out" while a taken-out horse is in the world. Pick one, then **Take out**. A taken-out horse that you never saddle and that disappears goes back to "stored" (also after a restart of the game).
+- **Auto-store:** see above; Settings > Auto-store.
+- **Story gate:** the game's stables open in Chapter 2. Hitchrail is meant to stay out of the way until then ("Stables aren't open yet", Settings only). **There is no reliable way to detect this yet, so the gate is not enforced** (see docs/NATIVES.md).
+- Debug log level only: **Log nearby horses** (also Ctrl+menu key), **Clear stored horses** (asks first), Settings > **Ignore story gate**.
 
-What is kept: the model (breed), its outfit and every component the game reports (saddle, blanket, mane, tail, bedroll, ...), and gender. **Not kept yet:** the name you gave the horse (no way to read it was found, so the breed name is used), bonding level, stats, cores, saddlebag contents. Those are planned for later versions.
+What is kept: the model (breed), its components other than saddle and tack, and gender. **Not kept yet:** the name you gave the horse (no way to read it was found, so the breed name is used), bonding level, stats, cores, saddlebag contents.
 
 ## Settings
 
-You can change everything in the game: stable menu > **Settings**. Left/Right (or D-pad) changes a value, Enter saves, Esc/B cancels. Changes apply at once and are written to `Hitchrail.ini`, which keeps your comments.
+You can change everything in the game: menu > **Settings**. Left/Right (or D-pad) changes a value, Enter saves, Esc/B cancels. Changes apply at once and are written to `Hitchrail.ini`, which keeps your comments.
 
 `Hitchrail.ini` is created on first start; you can also edit it by hand. Values outside the limits are moved to the nearest allowed value and a warning goes to `Hitchrail.log`.
 
@@ -51,8 +62,10 @@ You can change everything in the game: stable menu > **Settings**. Left/Right (o
 | `MenuKey` | `F7`, `F8`, `F9`, `F10`, `F11` (F6 is the game's photo mode) | `F7` |
 | `StableRadius` | 5 to 50 metres, steps of 5 | `30` |
 | `MaxStoredHorses` | 10 to 100, steps of 10; Store is refused when full | `50` |
+| `AutoStore` | `1` stores a former saddle horse when you are more than 50 m away, `0` turns that off | `1` |
+| `IgnoreStoryGate` | Debug only: `1` ignores the "stables not open yet" check | `0` |
 | `Profile` | Name of the active profile (see below); change it in Settings | `Playthrough 1` |
-| `ShowPrompt` | `1` shows the "Hitchrail stable" prompt, `0` hides it | `1` |
+| `ShowPrompt` | `1` shows the stablehand prompts, `0` hides them | `1` |
 | `LogLevel` | `Error`, `Warn`, `Info`, `Debug` | `Info` |
 
 The limits live in `src/Limits.h`; forks may change them.
@@ -61,7 +74,7 @@ The limits live in `src/Limits.h`; forks may change them.
 
 The game gives mods no way to tell save slots apart, so you choose. Each profile is a separate stable file, `Hitchrail\stable_<name>.json`, and the menu header shows the active one ("Horses - Playthrough 2").
 
-- **Start a fresh playthrough:** stable menu > **Settings** > **Profile**, press Right until it says "New profile...", press Enter. This creates "Playthrough 2" (then 3, ...) with an empty stable and switches to it at once. Up to 10 profiles.
+- **Start a fresh playthrough:** menu > **Settings** > **Profile**, press Right until it says "New profile...", press Enter. This creates "Playthrough 2" (then 3, ...) with an empty stable and switches to it at once. Up to 10 profiles.
 - **Switch back:** Settings > Profile, Left/Right to the profile, Enter.
 - **Delete a profile:** not in the menu. Close the game and delete `Hitchrail\stable_<name>.json` (and its `.bak`). Profile names are automatic for now (no rename).
 - **Upgrading:** an old `Hitchrail\stable.json` is renamed to `stable_playthrough-1.json` on first start.
