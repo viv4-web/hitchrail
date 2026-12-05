@@ -51,6 +51,15 @@ int main() {
     Data c;
     CHECK(parse(serialize(empty), c, err) && c.horses.empty());
 
+    // Schema 1 files (no assets) still load; the assets list round-trips as schema 2.
+    Data old;
+    CHECK(parse("{\"schema\":1,\"horses\":[{\"id\":\"x\",\"components\":[\"0x1\"]}]}", old, err) && old.horses[0].assets.empty());
+    CHECK(serialize(old).find("\"schema\": 2") != std::string::npos && serialize(old).find("assets") == std::string::npos);
+    old.horses[0].assets = {"0x1|0x2|0x3|0x4|0x5|1,2,3"};
+    Data again;
+    CHECK(parse(serialize(old), again, err) && again.horses[0].assets == old.horses[0].assets);
+    CHECK(!parse("{\"schema\":2,\"horses\":[{\"id\":\"x\",\"assets\":[1]}]}", again, err));
+
     // Rejections keep the output untouched.
     Data d;
     d.horses.push_back(h);
@@ -58,8 +67,9 @@ int main() {
     CHECK(!parse("{not json", d, err));
     CHECK(!parse("[]", d, err));
     CHECK(!parse("{\"horses\":[]}", d, err));                      // no schema
-    CHECK(!parse("{\"schema\":2,\"horses\":[]}", d, err));         // newer schema
-    CHECK(err.find("schema 2") != std::string::npos);
+    CHECK(!parse("{\"schema\":3,\"horses\":[]}", d, err));         // newer schema
+    CHECK(err.find("schema 3") != std::string::npos);
+    CHECK(!parse("{\"schema\":0,\"horses\":[]}", d, err));
     CHECK(!parse("{\"schema\":1}", d, err));                       // no horses
     CHECK(!parse("{\"schema\":1,\"horses\":[1]}", d, err));        // entry not an object
     CHECK(!parse("{\"schema\":1,\"horses\":[{\"name\":\"x\"}]}", d, err));  // no id

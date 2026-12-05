@@ -22,9 +22,13 @@ namespace hr::data {
 
 inline constexpr unsigned kStablehandModel = 0x8649EF17;
 
+// x, y, z: the entrance (where the player stands when the game opens its stable menu); the Hitchrail prompts show within
+// kDeskRange of it. sx, sy: where the stablehand stands, used to spawn a taken-out horse and as the walk target when no
+// stablehand ped is found at runtime (0, 0 = same as the entrance).
 struct StableSite {
     const char* name;
     float x, y, z;
+    float sx = 0.0f, sy = 0.0f;
 };
 
 inline constexpr StableSite kStables[] = {
@@ -32,7 +36,7 @@ inline constexpr StableSite kStables[] = {
     // 15 to 20 m from the old point (-360, 781, 116). The stable-hand ped was never found at runtime (the three
     // "candidates" in the M1.5 ped dump, 0x2FD9844A, 0xC8DA3400 and 0x400B3937, are horses: Shire Raven Black,
     // Arabian White, Tennessee Walker Chestnut), so the point is moved to about where the player stands.
-    {"Valentine", -352.0f, 770.0f, 116.0f},
+    {"Valentine", -352.0f, 770.0f, 116.0f, -364.0f, 796.0f},  // stablehand seen near (-364, 796) in the 2026-12-05 tests
     {"Strawberry", -1817.1f, -568.64f, 155.98f},
     {"Emerald Ranch", 1393.46f, 353.09f, 87.63f},
     {"Van Horn", 2968.86f, 792.97f, 51.4f},

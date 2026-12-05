@@ -718,6 +718,12 @@ void step() {
         // when the horse the player just took the saddle off is within 15 m (re-checked four times a second).
         const Context::State& cs = Context::update(cfg.stableRadius);
         const bool deskOk = cs.atDesk && cfg.showPrompt && !StoryGate::locked();
+        static bool prevDesk = false;
+        if (deskOk != prevDesk) {
+            prevDesk = deskOk;
+            HR_DEBUG("prompts: %s at the %s entrance, %.1f m from it (prompts within %.0f m), player (%.2f, %.2f, %.2f)", deskOk ? "visible" : "hidden", cs.nearestStable,
+                     cs.tableDistance, Context::kDeskRange, cs.x, cs.y, cs.z);
+        }
         static ULONGLONG lastEligible = 0;
         static bool storeEligible = false;
         if (deskOk && GetTickCount64() - lastEligible >= 250) {

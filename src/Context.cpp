@@ -73,7 +73,7 @@ bool findStablehand(Ped player, const Vector3& pos, float* ox, float* oy, float*
     alignas(8) std::int64_t buf[kMax + 1] = {};
     buf[0] = kMax;
     const int n = PED::GET_PED_NEARBY_PEDS(player, reinterpret_cast<Any*>(buf), -1, 0);
-    float bestD = 40.0f;
+    float bestD = 60.0f;
     bool found = false;
     for (int i = 0; i < n && i < kMax; ++i) {
         const Ped p = static_cast<Ped>(buf[i + 1]);
@@ -155,6 +155,7 @@ State evaluate(float stableRadius) {
 
     float best = -1.0f;
     float bx = 0, by = 0, bz = 0;
+    float hx = 0, hy = 0;
     for (const data::StableSite& site : data::kStables) {
         // Horizontal distance only: the stable-hand sits on a slope or a porch, and height says little.
         const float dx = pos.x - site.x, dy = pos.y - site.y;
@@ -163,8 +164,12 @@ State evaluate(float stableRadius) {
             best = d;
             s.nearestStable = site.name;
             bx = site.x; by = site.y; bz = site.z;
+            hx = site.sx != 0.0f ? site.sx : site.x;
+            hy = site.sy != 0.0f ? site.sy : site.y;
         }
     }
+    s.tableDistance = best;
+    s.handX = hx; s.handY = hy; s.handZ = bz;
     s.source = "table";
     // Near a known stable (150 m): look for the stable-hand ped itself and measure to it when found.
     if (best >= 0.0f && best <= 150.0f) {
@@ -172,6 +177,7 @@ State evaluate(float stableRadius) {
         Ped hand = 0;
         if (findStablehand(ped, pos, &px, &py, &pz, &hand)) {
             s.stablehand = hand;
+            s.handX = px; s.handY = py; s.handZ = pz;
             const float dx = pos.x - px, dy = pos.y - py;
             s.source = "stablehand";
             bx = px; by = py; bz = pz;
@@ -193,7 +199,7 @@ State evaluate(float stableRadius) {
     else if (!f.onFoot) s.reason = Reason::NotOnFoot;
     else if (!f.nearStable) s.reason = Reason::NotNearStable;
     else s.reason = Reason::Ok;
-    s.atDesk = s.reason == Reason::Ok && (s.stablehand != 0 ? best <= kDeskRange : f.nearStable);
+    s.atDesk = s.reason == Reason::Ok && s.tableDistance >= 0.0f && s.tableDistance <= kDeskRange;
 
     logChanges(f, s);
     if (g_logPeds) {

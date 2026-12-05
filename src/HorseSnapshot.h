@@ -3,9 +3,11 @@
 //
 // Everything here calls natives that have not been tried in the game yet; each result is logged at Debug.
 
+#include "Appearance.h"
 #include "StorageJson.h"
 
 #include <string>
+#include <vector>
 
 namespace hr::HorseSnapshot {
 
@@ -18,6 +20,9 @@ struct Result {
 // `horse` as a record: model, gender, outfit and the components that are NOT saddle or tack (by shop category, and by
 // the known tack hashes). Who may be stored is decided before this (Rotation.h); this only reads.
 Result take(int horse);
+
+// The horse's meta-ped asset layers (GET_META_PED_ASSET_GUIDS + GET_META_PED_ASSET_TINT), empty layers left out.
+std::vector<appearance::Asset> readAssets(int horse);
 
 // Delete the horse from the world. True if it is gone afterwards.
 bool removeFromWorld(int horse);

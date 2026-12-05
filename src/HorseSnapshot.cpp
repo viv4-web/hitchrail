@@ -29,9 +29,24 @@ std::string stampNow() { return fmtNow("%04d%02d%02dT%02d%02d%02dZ"); }
 std::string isoNow() { return fmtNow("%04d-%02d-%02dT%02d:%02d:%02dZ"); }
 
 constexpr int kMaxComponents = 64;
+constexpr int kMaxAssets = 48;
 constexpr int kAttributeProbe = 10;  // attribute indices 0..9 are logged (meaning unknown, looking for the bond)
 
 }  // namespace
+
+std::vector<appearance::Asset> readAssets(int horse) {
+    std::vector<appearance::Asset> out;
+    for (int i = 0; i < kMaxAssets; ++i) {
+        alignas(8) std::int64_t dr = 0, al = 0, no = 0, ma = 0, pal = 0, t0 = 0, t1 = 0, t2 = 0;
+        if (!PED::GET_META_PED_ASSET_GUIDS(horse, i, reinterpret_cast<Hash*>(&dr), reinterpret_cast<Hash*>(&al), reinterpret_cast<Hash*>(&no), reinterpret_cast<Hash*>(&ma))) break;
+        PED::GET_META_PED_ASSET_TINT(horse, i, reinterpret_cast<Hash*>(&pal), reinterpret_cast<int*>(&t0), reinterpret_cast<int*>(&t1), reinterpret_cast<int*>(&t2));
+        appearance::Asset a;
+        a.drawable = static_cast<unsigned>(dr); a.albedo = static_cast<unsigned>(al); a.normal = static_cast<unsigned>(no); a.material = static_cast<unsigned>(ma);
+        a.palette = static_cast<unsigned>(pal); a.tint0 = static_cast<int>(t0); a.tint1 = static_cast<int>(t1); a.tint2 = static_cast<int>(t2);
+        if (!appearance::isEmpty(a)) out.push_back(a);
+    }
+    return out;
+}
 
 Result take(int horse) {
     Result r;
@@ -67,6 +82,11 @@ Result take(int horse) {
     storage::HorseRecord rec;
     rec.components = rotation::nonTack(comps);
 
+    // The exact look: every asset layer with its tints. Components alone are not enough (a one-component record gave a random coat).
+    for (const appearance::Asset& a : readAssets(saddle)) rec.assets.push_back(appearance::encode(a));
+    HR_INFO("snapshot: %d asset layer(s) stored", static_cast<int>(rec.assets.size()));
+    for (const std::string& a : rec.assets) HR_DEBUG("snapshot: asset %s", a.c_str());
+
     // Gender: IS_PED_MALE. No native in the pinned DB sets it (restore is by model only).
     const BOOL male = PED::IS_PED_MALE(saddle);
     HR_DEBUG("snapshot: IS_PED_MALE=%d", male);
@@ -76,7 +96,7 @@ Result take(int horse) {
         HR_DEBUG("snapshot: attribute %d rank=%d points=%d (bond candidate, log only)", a, ATTRIBUTE::GET_ATTRIBUTE_RANK(saddle, a), ATTRIBUTE::GET_ATTRIBUTE_POINTS(saddle, a));
 
     // Name: no native reads a horse's player-given name, so the record carries the breed label.
-    if (rec.components.empty() && outfit == 0) {
+    if (rec.components.empty() && rec.assets.empty() && outfit == 0) {
         r.error = "Could not read this horse's look, so it was not stored";
         HR_WARN("snapshot: no components and no outfit hash read; refusing to store");
         return r;

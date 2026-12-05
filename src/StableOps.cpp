@@ -352,8 +352,8 @@ bool beginStore(int horseHandle, bool walk, std::string& message) {
     // Toward the stablehand (or the table point). The task is a nicety: if it does nothing the horse just stands and fades.
     const Context::State s = Context::evaluate(config().stableRadius);
     if (s.stablehand != 0) TASK::TASK_GO_TO_ENTITY(horseHandle, s.stablehand, static_cast<int>(kWalkMs), 2.0f, 1.0f, 0.0f, 0);
-    else TASK::TASK_FOLLOW_NAV_MESH_TO_COORD(horseHandle, s.stableX, s.stableY, s.stableZ, 1.0f, static_cast<int>(kWalkMs), 1.0f, 0, 0.0f);
-    HR_DEBUG("store: horse %d walks toward %s (%.2f, %.2f, %.2f)", horseHandle, s.stablehand != 0 ? "the stablehand" : "the table point", s.stableX, s.stableY, s.stableZ);
+    else TASK::TASK_FOLLOW_NAV_MESH_TO_COORD(horseHandle, s.handX, s.handY, s.handZ, 1.0f, static_cast<int>(kWalkMs), 1.0f, 0, 0.0f);
+    HR_DEBUG("store: horse %d walks toward %s (%.2f, %.2f, %.2f)", horseHandle, s.stablehand != 0 ? "the stablehand" : "the stablehand point", s.handX, s.handY, s.handZ);
     message = job.name + " stored at Hitchrail";
     return true;
 }

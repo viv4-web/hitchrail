@@ -16,12 +16,13 @@ A *virtual stable*: Hitchrail stores only *temporary* horses (the rotation flow 
 | `Log` | `Hitchrail.log`; keeps the previous run as `Hitchrail.old.log` | M0 |
 | `Context` | In Story Mode, alive, on foot, controls on (no cutscene), no mission, not wanted, within `StableRadius` of a stable; logs every change at Debug | M1 |
 | `Menu` | Native-drawn menu (`MenuKey`), notice when Context refuses, stablehand prompts | M1 |
-| `Storage` + `StorageJson` | `Hitchrail\stable_<slug>.json` per profile, schema 1, atomic write + `.bak`; JSON layer is host-tested | M1 |
+| `Storage` + `StorageJson` | `Hitchrail\stable_<slug>.json` per profile, schema 2 (schema 1 files still load), atomic write + `.bak`; JSON layer is host-tested | M1 |
 | `Profile` | Manual profiles: one stable file per playthrough, chosen in Settings (no native identifies the save slot, see `docs/NATIVES.md`). `Profile.h` is pure and host-tested; `Storage` lists, creates and switches profiles | M1.2 |
 | `Rotation.h` | Pure rules: ownership test, tack list, tack-free fingerprint, "out" state machine, auto-store rules, Debug and story gates (host-tested) | rot1 |
 | `StableOps` | Store job (walk, fade, delete, rollback), "out" upkeep, auto-store, gates | rot1 |
 | `HorseSnapshot` | Read a horse into a record without saddle and tack; delete a horse | rot1 |
-| `HorseRestore` | Take out: spawn beside the stablehand, unowned and unsaddled, temp horse | rot1 |
+| `HorseRestore` | Take out: spawn at the stablehand, restore the exact look (asset layers, preset search, compare log), owner + temp horse with retries | rot2 |
+| `Appearance.h` | Pure: asset layer encode/decode and compare (host-tested) | rot2 |
 | `StoryGate` | Chapter-2 stables gate; no reliable detector, so Unknown (not enforced) | rot1 |
 | `HorseLog` | Debug tool: getter blocks for every horse near the player | log1 |
 
@@ -61,7 +62,7 @@ A *virtual stable*: Hitchrail stores only *temporary* horses (the rotation flow 
 `Hitchrail\stable_<slug>.json` next to `RDR2.exe` (one file per profile; slug = lower-case name with hyphens, e.g. `stable_playthrough-2.json`; the active profile is `Profile=` in `Hitchrail.ini`, default "Playthrough 1"):
 
 ```json
-{ "schema": 1, "horses": [ { "id": "", "name": "", "model": "0x...", "gender": 0,
+{ "schema": 2, "horses": [ { "id": "", "name": "", "model": "0x...", "gender": 0,
   "components": ["0x..."], "bond": { "level": 0, "xp": 0 }, "stats": {}, "storedAt": "ISO 8601 UTC" } ] }
 ```
 
@@ -79,9 +80,10 @@ A *virtual stable*: Hitchrail stores only *temporary* horses (the rotation flow 
 
 **Ownership test** (from the log1 captures, backup save). A horse is storable only if `handle == _GET_TEMP_PLAYER_HORSE` **and** `handle != _GET_SADDLE_HORSE_FOR_PLAYER` **and** it exists, is alive and has components. All three getters are read again at the moment of storing, never cached. Everything else is refused; stall and display copies are never touched.
 
+- **Prompts** (`UiPrompt`): a prompt group "Hitchrail" (`_UI_PROMPT_SET_GROUP` + `_UI_PROMPT_SET_ACTIVE_GROUP_THIS_FRAME` every frame); shown within 6 m of the stable entrance (`Context::atDesk`), not tied to the worker.
 - **Store at Hitchrail** (`StableOps::beginStore`): test, fingerprint check, record written (atomic), then the horse walks toward the stablehand ~3 s (`TASK_GO_TO_ENTITY`), fades (`SET_ENTITY_ALPHA`) and is deleted. If the test fails on the way, someone mounts the horse, or the delete fails, the record is rolled back. Notice: "<breed> stored at Hitchrail".
 - **Fingerprint:** model + gender + sorted components that are not saddle or tack (shop categories `0xEFB31921`, `0xBAA7E618`, `0x17CEB41A`, `0x80451C25`, plus the known tack hashes for old records, which have no categories). Computed from the record each time, so old records count too. Refused if a record with the same fingerprint is stored **or out**.
-- **Take out** (`HorseRestore`): `CREATE_PED` beside the stablehand, outfit and non-tack components, then `SET_PED_AS_TEMP_PLAYER_HORSE(player, horse)` (result and getters logged) so the game treats it like a horse the player just took the saddle off. No `_SET_PED_AS_SADDLE_HORSE_FOR_PLAYER`, no ownership. It walks toward the player and is released with `SET_ENTITY_AS_NO_LONGER_NEEDED` so the game may clean it up.
+- **Take out** (`HorseRestore`): `CREATE_PED` at the stablehand (the ped if found, else the stable table's stablehand point), invisible while it is dressed: outfit, non-tack components and every stored asset layer (`_SET_META_PED_TAG`), then compared with the record (both lists and every difference are logged; if different, the outfit presets are tried and the best kept). Then `SET_PED_OWNS_ANIMAL(player ped, horse)` and `SET_PED_AS_TEMP_PLAYER_HORSE(player, horse)`, retried for a few frames, with all getters logged right after spawn and 2 s later. No `_SET_PED_AS_SADDLE_HORSE_FOR_PLAYER`, no `_SET_PLAYER_OWNS_MOUNT`. It walks toward the player and is released with `SET_ENTITY_AS_NO_LONGER_NEEDED` so the game may clean it up.
 - **"out" records:** the record stays, `stats.state = "out"`, until the horse becomes the saddle horse (record dropped: the game owns it) or is gone for two checks in a row while not saddled (record back to "stored"). An "out" record with no horse in this session (a new session, another profile) goes back to "stored". Storing an "out" horse again reuses its record (no duplicate, no new record).
 - **Auto-store** (`Rotation.h` `autoStep`, Settings, default on): when the saddle horse changes from A to another horse, A becomes the candidate. When A passes the test: notice "<breed> is no longer yours. It will be stored at Hitchrail when you leave."; when the player is more than 50 m away and A still passes, it is stored (no walk). Only former saddle horses; never a stolen horse the player never saddled; never from memory. A candidate that never passes is forgotten after 15 s.
 - **Debug gate:** storing, taking out and auto-store work only at log level Debug until the flow is confirmed in the game. **Story gate:** `StoryGate` returns Unknown (no reliable detector, docs/NATIVES.md), so it is not enforced; "Ignore story gate" (Debug) exists for when it is.
