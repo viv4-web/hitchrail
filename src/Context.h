@@ -36,6 +36,10 @@ struct State {
 // centred on the stablehand point (a fixed point, the worker himself wanders about 15 m).
 constexpr float kDeskRange = 10.0f;  // metres, horizontal
 
+// GetTickCount64 time of the last change of the raw mission flag (either way), 0 if it never changed this session. A mission
+// start or end is when the story swaps horses, so stores keep away from it (Rotation.h, kEdgeWindowMs).
+unsigned long long lastMissionEdgeMs();
+
 // Re-evaluate now (at most once per frame is enough).
 State evaluate(float stableRadius);
 

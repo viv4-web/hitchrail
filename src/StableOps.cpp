@@ -342,23 +342,96 @@ void recreatedTick() {
     }
 }
 
+// Why a store (manual or auto) must not run now; "" when it may. A mission, a cutscene (player control off), a wanted level, Online and
+// the 10 s around a mission start or end block both. A manual store also needs the player on foot at a stable; an auto-store runs after
+// the player has ridden off, so those two do not count for it. (Ch2 test: the story swapped the player's horse during a mission and
+// auto-store stored the story horse.)
+std::string storeBlock(bool forAuto) {
+    const Context::State s = Context::update(config().stableRadius);
+    using R = Context::Reason;
+    switch (s.reason) {
+        case R::Online:
+        case R::Dead:
+        case R::Cutscene:
+        case R::Mission:
+        case R::Wanted: return Context::message(s.reason);
+        case R::NotOnFoot:
+        case R::NotNearStable:
+            if (!forAuto) return Context::message(s.reason);
+            break;
+        case R::Ok: break;
+    }
+    if (rotation::inEdgeWindow(GetTickCount64(), Context::lastMissionEdgeMs())) return "A mission just started or ended";
+    return "";
+}
+
+// Log a block once per reason every 5 s (the auto-store asks four times a second).
+void logBlocked(const char* who, const std::string& why) {
+    static std::string lastWhy;
+    static ULONGLONG lastAt = 0;
+    const ULONGLONG now = GetTickCount64();
+    if (why == lastWhy && now - lastAt < 5000) return;
+    lastWhy = why;
+    lastAt = now;
+    HR_INFO("Store blocked (%s): %s", who, why.c_str());
+}
+
+int g_vetted = 0;  // the auto-store candidate that was checked for "a transfer the player made"
+
+// Called once when a new auto-store candidate appears (the saddle moved from it to another horse). Only a transfer the player made at
+// a stable is accepted: on foot, control on, no mission or mission edge, both horses within 10 m. The getters look the same for a story
+// swap (rot3 log: old horse 0.8 m, new saddle horse 1.0 m in both), so this cannot tell them apart by itself; the mission, cutscene
+// and window checks and the stable zone are the guard, and anything outside a stable is never auto-stored.
+void vetCandidate() {
+    const Ped cand = g_auto.candidate;
+    const Ped me = PLAYER::PLAYER_PED_ID();
+    const Vector3 pp = ENTITY::GET_ENTITY_COORDS(me, true, false);
+    const Ped saddleNow = PLAYER::_GET_SADDLE_HORSE_FOR_PLAYER(PLAYER::PLAYER_ID());
+    const bool oldEx = cand != 0 && ENTITY::DOES_ENTITY_EXIST(cand), newEx = saddleNow != 0 && ENTITY::DOES_ENTITY_EXIST(saddleNow);
+    const float od = oldEx ? dist(ENTITY::GET_ENTITY_COORDS(cand, true, false), pp) : -1.0f;
+    const float nd = newEx ? dist(ENTITY::GET_ENTITY_COORDS(saddleNow, true, false), pp) : -1.0f;
+    const Context::State s = Context::update(config().stableRadius);
+    std::string why;
+    if (s.reason != Context::Reason::Ok) why = std::string("the player is not at a stable on foot with control on (") + Context::name(s.reason) + ")";
+    else if (rotation::inEdgeWindow(GetTickCount64(), Context::lastMissionEdgeMs())) why = "a mission started or ended less than 10 s ago";
+    else if (!rotation::playerTransfer(oldEx, od, newEx, nd)) why = "the old or the new saddle horse is not within 10 m of the player";
+    if (why.empty()) {
+        HR_INFO("auto-store: horse %d taken as a transfer the player made at %s (old horse %.1f m, new saddle horse %.1f m away)", cand, s.nearestStable, od, nd);
+        return;
+    }
+    HR_INFO("auto-store: horse %d will NOT be auto-stored: %s (old horse %.1f m, new saddle horse %.1f m away)", cand, why.c_str(), od, nd);
+    g_auto.candidate = 0;
+    g_auto.announced = false;
+}
+
 void autoTick() {
     const Player player = PLAYER::PLAYER_ID();
     const Ped saddleNow = PLAYER::_GET_SADDLE_HORSE_FOR_PLAYER(player);
     if (saddleNow != 0) g_seenSaddle.insert(saddleNow);
     rotation::autoOnSaddle(g_auto, saddleNow);  // cheap, every frame
+    if (g_auto.candidate != g_vetted) {
+        g_vetted = g_auto.candidate;
+        if (g_vetted != 0) {
+            std::string gwhy;
+            if (config().autoStore && gateAllows(gwhy)) vetCandidate();
+        }
+    }
     if (g_auto.candidate == 0) return;
     const ULONGLONG now = GetTickCount64();
     if (now - g_lastAuto < kAutoCheckMs) return;
     g_lastAuto = now;
     std::string why;
-    const bool enabled = config().autoStore && gateAllows(why) && !NETWORK::NETWORK_IS_SESSION_STARTED() && PLAYER::IS_PLAYER_CONTROL_ON(player);
+    std::string blocked = storeBlock(true);
+    const bool enabled = config().autoStore && gateAllows(why) && !NETWORK::NETWORK_IS_SESSION_STARTED() && PLAYER::IS_PLAYER_CONTROL_ON(player) && blocked.empty();
     const Ped cand = g_auto.candidate;
     const rotation::Facts f = readFacts(cand);
     const float d = f.exists ? dist(ENTITY::GET_ENTITY_COORDS(cand, true, false), ENTITY::GET_ENTITY_COORDS(PLAYER::PLAYER_PED_ID(), true, false)) : 0.0f;
     switch (rotation::autoStep(g_auto, now, enabled, f.exists, rotation::check(f), d)) {
         case rotation::AutoAction::None: break;
-        case rotation::AutoAction::Forget: HR_DEBUG("auto-store: forgot horse %d (enabled=%d exists=%d)", cand, enabled, f.exists); break;
+        case rotation::AutoAction::Forget:
+            HR_DEBUG("auto-store: forgot horse %d (enabled=%d exists=%d)", cand, enabled, f.exists);
+            if (!blocked.empty()) logBlocked("auto-store", blocked);
+            break;
         case rotation::AutoAction::Announce:
             debugLine("auto-store announce", f);
             if (f.exists) {
@@ -428,6 +501,14 @@ bool beginStore(int horseHandle, bool walk, std::string& message) {
     if (busy()) {
         message = "Another horse is being stored";
         return false;
+    }
+    {
+        const std::string blocked = storeBlock(!walk);
+        if (!blocked.empty()) {
+            message = blocked;
+            logBlocked(walk ? "manual store" : "auto-store", blocked);
+            return false;
+        }
     }
     // The three getters, read now, not cached.
     const rotation::Facts f = readFacts(horseHandle);
@@ -505,7 +586,7 @@ bool beginStore(int horseHandle, bool walk, std::string& message) {
 
 void tick() {
     jobTick();
-    outUpkeep();
+    if (!StoryGate::locked()) outUpkeep();  // locked: Hitchrail touches no record
     autoTick();
     recreatedTick();
     if (g_reapply.horse != 0 && GetTickCount64() >= g_reapply.at) {
@@ -518,6 +599,7 @@ void onScriptStart() {
     g_startedAt = GetTickCount64();
     g_seenSaddle.clear();
     g_unsaddledHorse = 0;
+    g_vetted = 0;
     g_lastTempChecked = 0;
     g_lastCheckedStored = -1;
     g_lastRecreatedCheck = 0;

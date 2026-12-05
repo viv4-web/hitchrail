@@ -165,12 +165,28 @@ static void recreated() {
     CHECK(std::string(matchName(Match::TooFar)) == "skipped (too far)");
 }
 
+static void storeWindow() {
+    CHECK(!inEdgeWindow(50000, 0));          // no mission edge this session
+    CHECK(inEdgeWindow(50000, 45000));       // 5 s after an edge
+    CHECK(inEdgeWindow(50000, 40001));
+    CHECK(!inEdgeWindow(50000, 40000));      // exactly 10 s: over
+    CHECK(!inEdgeWindow(50000, 20000));
+    CHECK(playerTransfer(true, 1.0f, true, 1.5f));    // the rot3 stable transfer: both horses beside the player
+    CHECK(playerTransfer(true, 10.0f, true, 10.0f));
+    CHECK(!playerTransfer(true, 10.5f, true, 1.0f));
+    CHECK(!playerTransfer(false, 0.0f, true, 1.0f));  // the old horse is gone (a load)
+    CHECK(!playerTransfer(true, 1.0f, false, 0.0f));
+}
+
 static void gates() {
     CHECK(debugGateOpen(true) && !debugGateOpen(false));
     CHECK(storyLocked(Story::Closed, false));
     CHECK(!storyLocked(Story::Closed, true));    // "Ignore story gate"
     CHECK(!storyLocked(Story::Open, false));
-    CHECK(!storyLocked(Story::Unknown, false));  // no reliable detector: not enforced
+    CHECK(storyLocked(Story::Unknown, false));   // rot5: no detector means locked
+    CHECK(!storyLocked(Story::Unknown, true));   // ... unless the Debug override is on
+    CHECK(!storyLocked(Story::Open, false));
+    CHECK(storyLocked(Story::Closed, false));
     CHECK(std::string(storyLockedText()) == "Stables aren't open yet");
 }
 
@@ -180,6 +196,7 @@ int main() {
     outState();
     autoStore();
     recreated();
+    storeWindow();
     gates();
     if (g_failed) {
         std::printf("%d check(s) failed\n", g_failed);

@@ -11,6 +11,7 @@
 #include "Log.h"
 #include "Menu.h"
 #include "StableOps.h"
+#include "StoryGate.h"
 #include "UiPrompt.h"
 #include "Storage.h"
 #include "ScriptHook.h"
@@ -43,6 +44,7 @@ void scriptMain() {
         hr::Storage::load();
         hr::StableOps::onScriptStart();
         hr::UiPrompt::onScriptStart();
+        hr::StoryGate::onScriptStart();
         for (;;) {
             hr::Menu::tick();  // never throws
             sh::scriptWait(0);
