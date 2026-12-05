@@ -240,3 +240,12 @@ From the rot2 log: `SET_PED_OWNS_ANIMAL(player ped, horse, true)` + `SET_PED_AS_
 - Public sources (Nexus "Shop Horses Unlocker" and "Unlock Horses Early", "Unlock That Stable" on allmods) give no unlock or stat hash: the first two edit the shop catalogue file `catalog_sp`, the last is a closed ASI. So no hash is used.
 - Candidates logged by `StoryGate::logCandidates` (compare the BEFORE and AFTER logs): `CLOCK::GET_CLOCK_*` (a proxy), `MISC::GET_MISSION_FLAG`, `IS_MINIGAME_IN_PROGRESS`, `_IS_MISSION_CREATOR_ACTIVE`, the player model, `MAP::GET_BLIP_FROM_ENTITY` of the stablehand, and `UNLOCK_IS_UNLOCKED` / `UNLOCK_IS_VISIBLE` / `_UNLOCK_IS_NEW` for every `A_C_Horse*` model hash (guess: chapter-locked breeds use the model hash). `STAT_ID_GET_*` is not probed: its stat id structure is undocumented.
 - Mission edges: `Context::lastMissionEdgeMs()` is the time of the last raw `GET_MISSION_FLAG` change; stores keep 10 s away from it.
+
+## 0.1.0-rot6: rot5 test result for the story gate (log of 2026-12-05)
+
+Three loads were logged: BEFORE (Jan 22 1899 14:34), AFTER (Jan 24 1899 10:07/10:11/10:42) and the backup save (Feb 21 1899, gate ignored). Compared values: GET_MISSION_FLAG, IS_MINIGAME_IN_PROGRESS, _IS_MISSION_CREATOR_ACTIVE (all 0), player model (Player_Zero), horse-model UNLOCK_IS_UNLOCKED / UNLOCK_IS_VISIBLE / _UNLOCK_IS_NEW (122 models, 0/0/0 everywhere, so the model hash is not the unlock hash, or the natives do not report these), stablehand blip (not read: the logs were taken 105 to 844 m from the stable, no stablehand ped in reach). **No value flips. No detector was added and the gate stays locked by default.** The in-game date differs but is not a detector (the player can wait or play days either way).
+
+Next candidates, not implemented (a build for each needs a plan from Vivek):
+1. Run "Log story state" standing at the Valentine stable in both saves, so the stablehand ped, its blip and the Debug-visible stable state are read.
+2. A Debug "dump script globals" item (`getGlobalPtr` exists in ScriptHook.h): write a range of global ids to a file in each save and diff. The standard way to find a progress flag; the range to scan is unknown.
+3. Unlock hashes from a game-data dump (names are not in any source found so far).

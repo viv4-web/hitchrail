@@ -243,6 +243,24 @@ inline bool storyLocked(Story s, bool ignore) { return s != Story::Open && !igno
 inline constexpr unsigned long long kEdgeWindowMs = 10000;
 inline constexpr float kTransferRange = 10.0f;
 
+// ---- When "stored at Hitchrail" may be said --------------------------------------------------------------
+// rot5 test: the only "...stored at Hitchrail..." text on screen was the auto-store ANNOUNCE ("It will be stored at Hitchrail when you
+// leave"); no store ran (no "Store" line in the log, record count 0, horse still there). rot6: the announce no longer says "stored",
+// and the "stored" notice follows only a finished store: the record is in the file AND the horse is gone from the world.
+enum class StoreEnd { Stored, NoRecord, HorseStays };
+inline StoreEnd storeEnd(bool recordSaved, bool horseGone) {
+    if (!recordSaved) return StoreEnd::NoRecord;  // never delete a horse that has no record
+    return horseGone ? StoreEnd::Stored : StoreEnd::HorseStays;
+}
+inline const char* storeEndFailure(StoreEnd e) {
+    switch (e) {
+        case StoreEnd::NoRecord: return "the horse has no saved record";
+        case StoreEnd::HorseStays: return "the horse could not be removed from the world";
+        case StoreEnd::Stored: break;
+    }
+    return "";
+}
+
 inline bool inEdgeWindow(unsigned long long nowMs, unsigned long long lastEdgeMs) { return lastEdgeMs != 0 && nowMs >= lastEdgeMs && nowMs - lastEdgeMs < kEdgeWindowMs; }
 
 // A saddle change the player made: both horses close to the player. (The game's story swaps look the same in the getters, so the

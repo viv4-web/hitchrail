@@ -298,6 +298,7 @@ void openConfirm(ConfirmKind kind) {
 // Store at Hitchrail, from the menu or the prompt: the horse the player just took the saddle off, within 15 m.
 // Returns true when the store started (the horse then walks to the stablehand and fades).
 bool storeAtHitchrail() {
+    HR_INFO("Store requested (manual)");
     std::string why;
     if (!StableOps::gateAllows(why)) {
         notice(why);
@@ -319,6 +320,7 @@ bool storeAtHitchrail() {
 void activate(int item) {
     switch (item) {
         case StoreHorse:
+            HR_INFO("Menu: Store at Hitchrail selected");
             if (storeAtHitchrail()) closeMenu("store");
             break;
         case Locked:

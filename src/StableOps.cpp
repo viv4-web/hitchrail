@@ -210,7 +210,7 @@ void rollback(const char* why) {
     // A reused record was never changed (it stays "out" until the horse is gone), so only a new record is removed.
     const bool undone = g_job.reuse ? true : Storage::remove(g_job.recordId);
     HR_WARN("Store: %s; record '%s' %s", why, g_job.recordId.c_str(), undone ? "rolled back" : "COULD NOT be rolled back");
-    notify(undone ? g_job.name + " could not be stored, it stays with you" : g_job.name + " could not be stored; it is also in your Hitchrail file");
+    notify(undone ? g_job.name + " could not be stored: " + why : g_job.name + " could not be stored (" + why + "); it is also in your Hitchrail file");
     g_job = Job{};
 }
 
@@ -221,14 +221,22 @@ void finishStore() {
         rollback("the horse no longer passes the ownership test");
         return;
     }
+    // The record must be in the file before the horse is deleted; the notice follows only when the horse is really gone.
+    if (rotation::storeEnd(Storage::find(g_job.recordId) != nullptr, false) == rotation::StoreEnd::NoRecord) {
+        rollback(rotation::storeEndFailure(rotation::StoreEnd::NoRecord));
+        return;
+    }
     stampPositions(g_job.recordId, g_job.horse);
     logTempSlot("before the delete", g_job.horse);
-    if (!HorseSnapshot::removeFromWorld(g_job.horse)) {
-        rollback("the horse could not be removed from the world");
+    HorseSnapshot::removeFromWorld(g_job.horse);
+    const bool gone = !ENTITY::DOES_ENTITY_EXIST(g_job.horse);
+    const rotation::StoreEnd end = rotation::storeEnd(Storage::find(g_job.recordId) != nullptr, gone);
+    if (end != rotation::StoreEnd::Stored) {
+        rollback(rotation::storeEndFailure(end));
         return;
     }
     logTempSlot("after the delete", g_job.horse);
-    HR_INFO("Store: '%s' stored at Hitchrail (record '%s')", g_job.name.c_str(), g_job.recordId.c_str());
+    HR_INFO("Store: '%s' stored at Hitchrail (record '%s', record saved, horse gone)", g_job.name.c_str(), g_job.recordId.c_str());
     if (g_job.reuse) {
         g_out.erase(g_job.recordId);
         if (!setState(g_job.recordId, rotation::kStateStored)) HR_WARN("Store: could not mark '%s' stored; it is reset to stored at the next check", g_job.recordId.c_str());
@@ -438,7 +446,7 @@ void autoTick() {
                 g_unsaddledHorse = cand;
                 g_unsaddledAt = ENTITY::GET_ENTITY_COORDS(cand, true, false);
             }
-            notify(labelOf(cand) + " is no longer yours. It will be stored at Hitchrail when you leave.");
+            notify(labelOf(cand) + " is no longer yours. Hitchrail will take it in when you ride away, or use Store at Hitchrail now.");
             break;
         case rotation::AutoAction::Store: {
             debugLine("auto-store", f);
@@ -580,7 +588,7 @@ bool beginStore(int horseHandle, bool walk, std::string& message) {
     if (s.stablehand != 0) TASK::TASK_GO_TO_ENTITY(horseHandle, s.stablehand, static_cast<int>(kWalkMs), 2.0f, 1.0f, 0.0f, 0);
     else TASK::TASK_FOLLOW_NAV_MESH_TO_COORD(horseHandle, s.handX, s.handY, s.handZ, 1.0f, static_cast<int>(kWalkMs), 1.0f, 0, 0.0f);
     HR_DEBUG("store: horse %d walks toward %s (%.2f, %.2f, %.2f)", horseHandle, s.stablehand != 0 ? "the stablehand" : "the stablehand point", s.handX, s.handY, s.handZ);
-    message = job.name + " stored at Hitchrail";
+    message.clear();  // "stored at Hitchrail" is said by finishStore, when the record is saved and the horse is gone
     return true;
 }
 
