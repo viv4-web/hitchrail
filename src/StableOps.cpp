@@ -91,6 +91,8 @@ struct Job {
 Job g_job;
 
 // ---- "out" records: record id -> the horse that was taken out ---------------------------------------------------
+struct Reapply { int horse = 0; nlohmann::json stats; ULONGLONG at = 0; };
+Reapply g_reapply;
 std::map<std::string, rotation::OutTracker> g_out;
 ULONGLONG g_lastOutCheck = 0;
 
@@ -122,6 +124,7 @@ void outUpkeep() {
                 const nlohmann::json stats = rec->stats;
                 const int owned = it->second.handle;
                 HorseSnapshot::applyAttributes(owned, stats, "after saddling");
+                g_reapply = {owned, stats, GetTickCount64() + 2500};  // the game may overwrite them while it registers the horse
                 if (Storage::remove(id)) {
                     HR_INFO("Out: '%s' (%s) became your saddle horse (handle %d); the game owns it now, record dropped", name.c_str(), id.c_str(), it->second.handle);
                     g_out.erase(it);
@@ -183,6 +186,7 @@ void finishStore() {
     }
     clearTempSlot(g_job.horse);
     if (!HorseSnapshot::removeFromWorld(g_job.horse)) {
+        PLAYER::SET_PED_AS_TEMP_PLAYER_HORSE(PLAYER::PLAYER_ID(), g_job.horse);  // put the slot back so the horse is still the former horse
         rollback("the horse could not be removed from the world");
         return;
     }
@@ -224,6 +228,9 @@ void jobTick() {
 // ---- Auto-store -----------------------------------------------------------------------------------------------
 rotation::AutoState g_auto;
 ULONGLONG g_lastAuto = 0;
+ULONGLONG g_startedAt = GetTickCount64();
+constexpr ULONGLONG kRecreatedWindowMs = 180000;  // the game's copy appears when the save loads; later temp horses are never touched
+int g_lastCheckedStored = -1;
 std::set<int> g_seenSaddle;  // every saddle horse handle seen this session
 int g_lastTempChecked = 0;
 ULONGLONG g_lastRecreatedCheck = 0;
@@ -238,10 +245,15 @@ void recreatedTick() {
     if (!gateAllows(why) || busy() || NETWORK::NETWORK_IS_SESSION_STARTED()) return;
     const Player player = PLAYER::PLAYER_ID();
     const Ped temp = PLAYER::_GET_TEMP_PLAYER_HORSE(player);
-    if (temp == 0 || temp == g_lastTempChecked || !ENTITY::DOES_ENTITY_EXIST(temp)) return;
+    if (now - g_startedAt > kRecreatedWindowMs) return;
+    int storedCount = 0;
+    for (const storage::HorseRecord& r : Storage::data().horses)
+        if (stateOf(r) == rotation::kStateStored) ++storedCount;
+    if (temp == 0 || (temp == g_lastTempChecked && storedCount == g_lastCheckedStored) || !ENTITY::DOES_ENTITY_EXIST(temp)) return;
     const rotation::Facts f = readFacts(temp);
     if (rotation::check(f) == rotation::Verdict::NotReady) return;  // components not there yet: look again next time
     g_lastTempChecked = temp;
+    g_lastCheckedStored = storedCount;
     bool trackedOut = false;
     for (const auto& [id, tr] : g_out)
         if (tr.handle == temp) trackedOut = true;
@@ -433,6 +445,10 @@ void tick() {
     outUpkeep();
     autoTick();
     recreatedTick();
+    if (g_reapply.horse != 0 && GetTickCount64() >= g_reapply.at) {
+        if (ENTITY::DOES_ENTITY_EXIST(g_reapply.horse)) HorseSnapshot::applyAttributes(g_reapply.horse, g_reapply.stats, "2 s after saddling");
+        g_reapply = Reapply{};
+    }
 }
 
 bool takeNotice(std::string& text) {

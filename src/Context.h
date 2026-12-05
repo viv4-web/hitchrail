@@ -31,7 +31,7 @@ struct State {
 
 // The game opens its stable menu when the player walks into the stable building, not by talking to the worker, so the
 // prompts are tied to the building area, not to a 3 m radius around the worker (who gets annoyed at close range).
-// rot2 used a 6 m zone around the table's entrance point (-352, 770): the rot2 log shows the player never got within 18 m
+// rot2 used a 6 m zone around the table's entrance point (-352, 770): the rot2 log shows the player never got within 13 m
 // of it (every F7 press inside the stable was at about (-358, 796), 7 to 9 m from the stablehand point). The zone is now
 // centred on the stablehand point (a fixed point, the worker himself wanders about 15 m).
 constexpr float kDeskRange = 10.0f;  // metres, horizontal
