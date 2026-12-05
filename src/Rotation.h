@@ -179,12 +179,32 @@ inline AutoAction autoStep(AutoState& s, unsigned long long nowMs, bool enabled,
 }
 
 // ---- A temp horse the game re-created from the save ----------------------------------------------------------
-// rot2 test: after Store + save + reload a pure-white stallion stood at the stable and was _GET_TEMP_PLAYER_HORSE (owner-of-mount
-// 255, animal owner = the player ped): the game keeps the last temp horse in the save and spawns it again, while Hitchrail
-// held the same horse. A temp horse this session never saw as the saddle horse, that is not one of our "out" horses, that
-// nobody rides, and whose fingerprint matches a STORED record, is that second copy: it is removed.
-inline bool removeRecreatedTemp(bool matchesStoredRecord, bool trackedOut, bool seenAsSaddleThisSession, bool ridden, Verdict v) {
-    return matchesStoredRecord && !trackedOut && !seenAsSaddleThisSession && !ridden && v == Verdict::Ok;
+// rot2 and rot3 tests: after Store + save + reload a white Arabian stood at the stable and was _GET_TEMP_PLAYER_HORSE (owner-of-mount
+// 255, animal owner = the player ped): the game keeps its last temp horse in the save and spawns it again, while Hitchrail held
+// the same horse. Emptying the temp slot before the delete (rot3) did not stop it: the slot went 937986 -> 0, the horse was deleted,
+// and the copy still came back at the spot where the horse had been unsaddled.
+//
+// The rule (rot4): in the first minutes after a script (re)start, a temp horse that this session never saw as the saddle horse,
+// that is not one of our "out" horses and that nobody rides is the game's re-created copy when its MODEL equals the model of a
+// stored record. The look and the gender are NOT compared: CREATE_PED cannot give a mare, so a stored record can be male while
+// the original was female, and the copy's components can differ in tack. The one false positive: the last former horse is a
+// different horse of the same breed as a stored one (never stored, no longer owned); it is removed too, and the log says
+// whether the look matched ("exact") or only the model did.
+enum class Match { None, Exact, Model };
+
+inline Match recreatedMatch(const std::string& tempModel, const std::string& tempFingerprint, const std::string& recordModel, const std::string& recordFingerprint) {
+    auto norm = [](const std::string& t) {
+        unsigned h = 0;
+        return horse::parseHash(t, h) ? horse::hashString(h) : t;
+    };
+    if (norm(tempModel) != norm(recordModel)) return Match::None;
+    return tempFingerprint == recordFingerprint ? Match::Exact : Match::Model;
+}
+
+inline const char* matchName(Match m) { return m == Match::Exact ? "exact" : m == Match::Model ? "model only" : "none"; }
+
+inline bool removeRecreatedTemp(Match match, bool trackedOut, bool seenAsSaddleThisSession, bool ridden, Verdict v) {
+    return match != Match::None && !trackedOut && !seenAsSaddleThisSession && !ridden && v == Verdict::Ok;
 }
 
 // ---- Debug gate and story gate ---------------------------------------------------------------------------

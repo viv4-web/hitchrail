@@ -150,18 +150,12 @@ void outUpkeep() {
     }
 }
 
-// The game keeps the player's last temp horse in the save and spawns it again after a reload (rot2 test: a stallion stood at the
-// stable while Hitchrail held the same horse). Before a stored horse is deleted, empty the game's temp-horse slot if it points at it
-// and log the getter before and after, so the log shows whether that works.
-void clearTempSlot(Ped horse) {
-    const Player player = PLAYER::PLAYER_ID();
-    const Ped before = PLAYER::_GET_TEMP_PLAYER_HORSE(player);
-    if (before != horse) {
-        HR_INFO("Store: temp slot is %d, not the stored horse %d; not touched", before, horse);
-        return;
-    }
-    const BOOL r = PLAYER::SET_PED_AS_TEMP_PLAYER_HORSE(player, 0);
-    HR_INFO("Store: cleared the temp-horse slot: SET_PED_AS_TEMP_PLAYER_HORSE(player, 0) -> %d; _GET_TEMP_PLAYER_HORSE %d -> %d", r, before, PLAYER::_GET_TEMP_PLAYER_HORSE(player));
+// rot3 emptied the temp slot (SET_PED_AS_TEMP_PLAYER_HORSE(player, 0)) before deleting a stored horse. The rot3 log shows it did
+// not help: the slot went 937986 -> 0, the horse was deleted, and the game still re-created it after save + reload. It is also the
+// one rot3 change to the Store path that runs before every take-out, so it is gone. Only a read of the slot is logged now.
+void logTempSlot(const char* when, Ped horse) {
+    const Ped slot = PLAYER::_GET_TEMP_PLAYER_HORSE(PLAYER::PLAYER_ID());
+    HR_INFO("Store: temp slot %s: _GET_TEMP_PLAYER_HORSE=%d (the horse is %d)", when, slot, horse);
 }
 
 // ---- The store job --------------------------------------------------------------------------------------------
@@ -184,12 +178,12 @@ void finishStore() {
         rollback("the horse no longer passes the ownership test");
         return;
     }
-    clearTempSlot(g_job.horse);
+    logTempSlot("before the delete", g_job.horse);
     if (!HorseSnapshot::removeFromWorld(g_job.horse)) {
-        PLAYER::SET_PED_AS_TEMP_PLAYER_HORSE(PLAYER::PLAYER_ID(), g_job.horse);  // put the slot back so the horse is still the former horse
         rollback("the horse could not be removed from the world");
         return;
     }
+    logTempSlot("after the delete", g_job.horse);
     HR_INFO("Store: '%s' stored at Hitchrail (record '%s')", g_job.name.c_str(), g_job.recordId.c_str());
     if (g_job.reuse) {
         g_out.erase(g_job.recordId);
@@ -228,6 +222,9 @@ void jobTick() {
 // ---- Auto-store -----------------------------------------------------------------------------------------------
 rotation::AutoState g_auto;
 ULONGLONG g_lastAuto = 0;
+// The window runs from the last SCRIPT start (onScriptStart), not from the DLL load: Script Hook restarts the script on every save
+// load while the DLL stays loaded. rot3 measured from the DLL load, so in the rot3 test (reload 14 min after the game started) the
+// window was long over and the check never ran: the log has no "re-created check" line at all.
 ULONGLONG g_startedAt = GetTickCount64();
 constexpr ULONGLONG kRecreatedWindowMs = 180000;  // the game's copy appears when the save loads; later temp horses are never touched
 int g_lastCheckedStored = -1;
@@ -265,21 +262,30 @@ void recreatedTick() {
         return;
     }
     HorseSnapshot::Result snap = HorseSnapshot::take(temp);
-    if (!snap.ok) return;
+    if (!snap.ok) {
+        HR_INFO("re-created check: temp horse %d could not be read (%s), left alone", temp, snap.error.c_str());
+        return;
+    }
     const std::string fp = fingerprintOf(snap.record);
     const storage::HorseRecord* match = nullptr;
-    for (const storage::HorseRecord& r : Storage::data().horses)
-        if (stateOf(r) == rotation::kStateStored && fingerprintOf(r) == fp) match = &r;
-    HR_INFO("re-created check: temp horse %d (%s) fingerprint %s: %s", temp, snap.record.name.c_str(), horse::fingerprintId(fp).c_str(),
-            match ? ("matches the stored record '" + match->id + "'").c_str() : "no stored record like it, left alone");
-    if (!rotation::removeRecreatedTemp(match != nullptr, trackedOut, seen, ridden, rotation::check(f))) return;
-    const std::string name = match->name;
-    clearTempSlot(temp);
+    rotation::Match kind = rotation::Match::None;
+    for (const storage::HorseRecord& r : Storage::data().horses) {
+        if (stateOf(r) != rotation::kStateStored) continue;
+        const rotation::Match m = rotation::recreatedMatch(snap.record.model, fp, r.model, fingerprintOf(r));
+        if (m == rotation::Match::None || (match && kind == rotation::Match::Exact)) continue;
+        if (!match || m == rotation::Match::Exact) { match = &r; kind = m; }
+    }
+    HR_INFO("re-created check: temp horse %d (%s, model %s) %.0f s after the script started, never the saddle horse, not ridden: %s", temp, snap.record.name.c_str(),
+            snap.record.model.c_str(), static_cast<double>(now - g_startedAt) / 1000.0,
+            match ? ("matches the stored record '" + match->id + "' (" + rotation::matchName(kind) + ")").c_str() : "no stored record of that model, left alone");
+    if (!rotation::removeRecreatedTemp(kind, trackedOut, seen, ridden, rotation::check(f))) return;
+    const std::string name = match->name, id = match->id;
+    logTempSlot("before removing the copy", temp);
     if (HorseSnapshot::removeFromWorld(temp)) {
-        HR_INFO("Re-created horse %d removed: '%s' is stored at Hitchrail (record '%s'), the game brought back its own copy from the save", temp, name.c_str(), match->id.c_str());
+        HR_INFO("Re-created horse %d removed: '%s' is stored at Hitchrail (record '%s', %s match), the game brought back its own copy from the save", temp, name.c_str(), id.c_str(), rotation::matchName(kind));
         notify(name + " is stored at Hitchrail. The extra copy from your save was removed.");
     } else {
-        HR_ERROR("Re-created horse %d matches stored record '%s' but could not be removed; it exists twice", temp, match->id.c_str());
+        HR_ERROR("Re-created horse %d matches stored record '%s' but could not be removed; it exists twice", temp, id.c_str());
     }
 }
 
@@ -449,6 +455,18 @@ void tick() {
         if (ENTITY::DOES_ENTITY_EXIST(g_reapply.horse)) HorseSnapshot::applyAttributes(g_reapply.horse, g_reapply.stats, "2 s after saddling");
         g_reapply = Reapply{};
     }
+}
+
+void onScriptStart() {
+    g_startedAt = GetTickCount64();
+    g_seenSaddle.clear();
+    g_lastTempChecked = 0;
+    g_lastCheckedStored = -1;
+    g_lastRecreatedCheck = 0;
+    g_auto = rotation::AutoState{};
+    g_reapply = Reapply{};
+    g_out.clear();  // no horse of an earlier session is still out: outUpkeep sends an "out" record back to stored
+    HR_INFO("StableOps: script (re)started, the re-created-horse check runs for the next %d s", static_cast<int>(kRecreatedWindowMs / 1000));
 }
 
 bool takeNotice(std::string& text) {

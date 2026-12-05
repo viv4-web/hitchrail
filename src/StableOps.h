@@ -32,6 +32,9 @@ bool busy();
 
 void tick();
 
+// Call when the script thread starts (every save load: Script Hook restarts the script, the DLL stays loaded).
+void onScriptStart();
+
 // A notice for the player (stored, no longer yours, back in the list, ...), one per call; false when none is waiting.
 bool takeNotice(std::string& text);
 

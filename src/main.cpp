@@ -10,6 +10,7 @@
 #include "Config.h"
 #include "Log.h"
 #include "Menu.h"
+#include "StableOps.h"
 #include "Storage.h"
 #include "ScriptHook.h"
 #include "Version.h"
@@ -39,6 +40,7 @@ void scriptMain() {
         hr::Storage::setProfile(hr::config().profile);
         hr::Storage::migrateLegacy();
         hr::Storage::load();
+        hr::StableOps::onScriptStart();
         for (;;) {
             hr::Menu::tick();  // never throws
             sh::scriptWait(0);

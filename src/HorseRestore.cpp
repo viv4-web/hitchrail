@@ -35,7 +35,6 @@ std::string g_msg;
 bool g_resultPending = false;
 
 constexpr ULONGLONG kLoadTimeoutMs = 8000, kSettleMs = 2000;
-constexpr int kGenderTries = 8;
 constexpr int kMaxPresets = 24, kPresetFrames = 3, kTempRetryEvery = 10, kTempAttempts = 6;
 
 struct Settle {
@@ -232,25 +231,15 @@ std::string spawn() {
     HR_INFO("take out: spawn point (%.2f, %.2f, %.2f), %.1f m from the stablehand point (%.2f, %.2f), player (%.2f, %.2f, %.2f); found by %s", spot.x, spot.y, spot.z, toHand,
             cs.handX, cs.handY, pp.x, pp.y, pp.z, spot.how.c_str());
 
-    // The game picks a random gender for a CREATE_PED horse and no native sets it (rot2: a mare was stored, a stallion came out).
-    // Create again until the gender is the stored one (up to kGenderTries times); a mismatch that is left is logged.
-    const bool wantMale = g_rec.gender == 1;
-    Ped horse = 0;
-    for (int attempt = 1; attempt <= kGenderTries; ++attempt) {
-        horse = PED::CREATE_PED(g_model, spot.x, spot.y, spot.z, heading, false, true, false, false);
-        HR_DEBUG("take out: CREATE_PED(%s) -> %d (try %d)", horse::hashString(g_model).c_str(), horse, attempt);
-        if (horse == 0 || !ENTITY::DOES_ENTITY_EXIST(horse)) return "The game would not spawn the horse";
-        ENTITY::SET_ENTITY_AS_MISSION_ENTITY(horse, true, true);
-        ENTITY::SET_ENTITY_ALPHA(horse, 0, false);  // invisible while the look is put together
-        PED::_SET_RANDOM_OUTFIT_VARIATION(horse, true);  // a ped made with CREATE_PED stays invisible until it has an outfit
-        const bool male = PED::IS_PED_MALE(horse) != 0;
-        HR_INFO("take out: try %d: IS_PED_MALE=%d, stored gender %s", attempt, male ? 1 : 0, wantMale ? "male" : "female");
-        if (male == wantMale || attempt == kGenderTries) {
-            if (male != wantMale) HR_WARN("take out: the gender still differs after %d tries; the horse is %s, the record says %s", kGenderTries, male ? "male" : "female", wantMale ? "male" : "female");
-            break;
-        }
-        if (!deleteSpawned(horse)) return "The game would not remove a horse of the wrong gender";
-    }
+    // One CREATE_PED, as in rot2. rot3 re-created the horse up to 8 times to match the stored gender; the rot3 log shows all 8 came out
+    // male (IS_PED_MALE=1 for an Arabian White whose record says female), so CREATE_PED cannot give a mare and the loop only left
+    // up to 7 created-and-deleted mission peds next to the player. The gender is logged at the end, nothing more.
+    const Ped horse = PED::CREATE_PED(g_model, spot.x, spot.y, spot.z, heading, false, true, false, false);
+    HR_DEBUG("take out: CREATE_PED(%s) -> %d", horse::hashString(g_model).c_str(), horse);
+    if (horse == 0 || !ENTITY::DOES_ENTITY_EXIST(horse)) return "The game would not spawn the horse";
+    ENTITY::SET_ENTITY_AS_MISSION_ENTITY(horse, true, true);
+    ENTITY::SET_ENTITY_ALPHA(horse, 0, false);  // invisible while the look is put together
+    PED::_SET_RANDOM_OUTFIT_VARIATION(horse, true);  // a ped made with CREATE_PED stays invisible until it has an outfit
 
     g_s = Settle{};
     g_s.horse = horse;
@@ -260,7 +249,6 @@ std::string spawn() {
     if (g_rec.stats.is_object() && g_rec.stats.contains("outfit") && g_rec.stats["outfit"].is_string()) horse::parseHash(g_rec.stats["outfit"].get<std::string>(), outfit);
     if (outfit != 0) PED::_EQUIP_META_PED_OUTFIT(horse, outfit);
     dress(horse);
-    HorseSnapshot::applyAttributes(horse, g_rec.stats, "at take out");
     HR_DEBUG("take out: dressed %d: outfit %s, %d component(s), %d stored asset layer(s)", horse, horse::hashString(outfit).c_str(),
              static_cast<int>(g_rec.components.size()), static_cast<int>(g_s.stored.size()));
 
@@ -308,13 +296,17 @@ void settleTick() {
         if (t < 10000) return;  // the look matching gets up to 10 s
     }
     logGetters("2 s later", g_s.horse);
+    // rot3 wrote the attributes before the ownership calls; mounting then cost honour again (rot2: no loss). They are now written
+    // after everything else is in place, so the order of the calls that rot2 proved is untouched.
+    HorseSnapshot::applyAttributes(g_s.horse, g_rec.stats, "at take out, after the owner and temp horse calls");
     ENTITY::RESET_ENTITY_ALPHA(g_s.horse);
     // Let the game clean the horse up again when the player leaves it (it is no longer kept alive by this script).
     alignas(8) std::int64_t h = g_s.horse;
     ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED(reinterpret_cast<Entity*>(&h));
     {
         const bool male = PED::IS_PED_MALE(g_s.horse) != 0;
-        HR_INFO("take out: gender at the end: IS_PED_MALE=%d, stored %s -> %s", male ? 1 : 0, g_rec.gender == 1 ? "male" : "female", male == (g_rec.gender == 1) ? "same" : "DIFFERENT");
+        HR_INFO("take out: gender at the end: IS_PED_MALE=%d, stored %s -> %s (CREATE_PED cannot set it, not retried)", male ? 1 : 0, g_rec.gender == 1 ? "male" : "female",
+                male == (g_rec.gender == 1) ? "same" : "DIFFERENT");
     }
     if (!g_s.tempOk) HR_WARN("take out: the game never reported the horse as the temp horse (%d attempts); mounting it may cost honour, see the getters above", g_s.tempAttempts);
     finish(true, g_rec.name + " is ready");
