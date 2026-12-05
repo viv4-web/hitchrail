@@ -142,13 +142,20 @@ static void autoStore() {
 }
 
 static void recreated() {
-    CHECK(removeRecreatedTemp(true, false, false, false, Verdict::Ok));    // the reload duplicate
-    CHECK(!removeRecreatedTemp(false, false, false, false, Verdict::Ok));  // no stored record like it: left alone
-    CHECK(!removeRecreatedTemp(true, true, false, false, Verdict::Ok));    // a horse we took out
-    CHECK(!removeRecreatedTemp(true, false, true, false, Verdict::Ok));    // was the player's saddle horse this session
-    CHECK(!removeRecreatedTemp(true, false, false, true, Verdict::Ok));    // somebody is riding it
-    CHECK(!removeRecreatedTemp(true, false, false, false, Verdict::NotFormer));
-    CHECK(!removeRecreatedTemp(true, false, false, false, Verdict::Saddled));
+    const Match ex = Match::Exact, mo = Match::Model;
+    CHECK(removeRecreatedTemp(ex, false, false, false, Verdict::Ok));    // the reload duplicate, same look
+    CHECK(removeRecreatedTemp(mo, false, false, false, Verdict::Ok));    // rot3 log: same model, the record's gender or tack differed
+    CHECK(!removeRecreatedTemp(Match::None, false, false, false, Verdict::Ok));  // no stored record of that model: left alone
+    CHECK(!removeRecreatedTemp(ex, true, false, false, Verdict::Ok));    // a horse we took out
+    CHECK(!removeRecreatedTemp(ex, false, true, false, Verdict::Ok));    // was the player's saddle horse this session
+    CHECK(!removeRecreatedTemp(mo, false, false, true, Verdict::Ok));    // somebody is riding it
+    CHECK(!removeRecreatedTemp(ex, false, false, false, Verdict::NotFormer));
+    CHECK(!removeRecreatedTemp(ex, false, false, false, Verdict::Saddled));
+    // Matching: the model decides, the fingerprint only grades it. Hash text is normalised.
+    CHECK(recreatedMatch("0xC8DA3400", "a", "0xc8da3400", "a") == Match::Exact);
+    CHECK(recreatedMatch("0xC8DA3400", "0xC8DA3400|M|0xCFEDE17C", "0xC8DA3400", "0xC8DA3400|F|0xCFEDE17C") == Match::Model);  // the mare vs the clone
+    CHECK(recreatedMatch("0xC8DA3400", "x", "0x3F8A66B8", "x") == Match::None);
+    CHECK(std::string(matchName(Match::Model)) == "model only");
 }
 
 static void gates() {

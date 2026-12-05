@@ -5,32 +5,45 @@
 #include "natives/natives.h"
 
 #include <string>
+#include <windows.h>
 
 namespace hr::UiPrompt {
 
 namespace {
 
+// Two ways to build the same prompt, both on screen in this test build so one test shows which one the game draws.
+//
+//  plain  built exactly like the M1 "Hitchrail stable" prompt, the only Hitchrail prompt that has rendered in game (M1.1 test,
+//         15 m to 30 m from a stable): no prompt group, REGISTER_BEGIN, control action, text, standard mode off, enabled and
+//         visible false, REGISTER_END, then enabled + visible switched together when it should show. rot1 built these two prompts
+//         the same way and nothing rendered next to the stablehand (the game's own stable prompt group was on screen).
+//  group  the rot2/rot3 way, with the one change the rot3 log points at: _UI_PROMPT_SET_ACTIVE_GROUP_THIS_FRAME(group, label,
+//         tabAmount, ...) was called with tabAmount 0 (no tab, nothing to draw, a guess); it is now 1. The text is marked "(group)".
+// Neither is trusted: the log has the state of all four prompts once a second while they should be on screen.
+constexpr int kGroup = 0x48525231;  // "HRR1", any value not used by the game
+
 struct One {
     const char* text;
     Hash control;
+    bool grouped;
     Prompt handle = 0;
     bool created = false;
     bool shown = false;
 };
-// A prompt that is not in a group is not drawn while the game has its own prompt group on screen (rot1: both prompts were
-// "shown" next to the stablehand but nothing rendered). Scripts draw their prompts as a group: set the group on each prompt
-// and activate the group every frame while any of them is visible.
-constexpr int kGroup = 0x48525231;  // "HRR1", any value not used by the game
-One g_store{"Store at Hitchrail", 0x3B24C470};  // INPUT_CONTEXT_B
-One g_list{"Stored horses", 0xE3BF959B};        // INPUT_CONTEXT_X
+One g_store{"Store at Hitchrail", 0x3B24C470, false};            // INPUT_CONTEXT_B
+One g_list{"Stored horses", 0xE3BF959B, false};                  // INPUT_CONTEXT_X
+One g_storeG{"Store at Hitchrail (group)", 0x3B24C470, true};
+One g_listG{"Stored horses (group)", 0xE3BF959B, true};
+One* const kAll[] = {&g_store, &g_list, &g_storeG, &g_listG};
 bool g_failed = false;
+ULONGLONG g_lastState = 0;
 
 // Same hand-called VAR_STRING as the menu uses; the prompt copies the text, but keep it alive anyway.
 const char* varString(const char* text) {
-    static std::string keepText[2];
+    static std::string keepText[8];
     static int next = 0;
-    keepText[next % 2] = text;
-    const char* t = keepText[next++ % 2].c_str();
+    keepText[next % 8] = text;
+    const char* t = keepText[next++ % 8].c_str();
     sh::nativeInit(0xFA925AC00EB830B9ull);
     sh::nativePush64(sh::arg<int>(10));
     sh::nativePush64(sh::arg<const char*>("LITERAL_STRING"));
@@ -43,12 +56,12 @@ void create(One& p) {
     HUD::_UI_PROMPT_SET_CONTROL_ACTION(p.handle, p.control);
     HUD::_UI_PROMPT_SET_TEXT(p.handle, varString(p.text));
     HUD::_UI_PROMPT_SET_STANDARD_MODE(p.handle, false);  // plain press, not hold
-    HUD::_UI_PROMPT_SET_GROUP(p.handle, kGroup, 0);
+    if (p.grouped) HUD::_UI_PROMPT_SET_GROUP(p.handle, kGroup, 0);
     HUD::_UI_PROMPT_SET_ENABLED(p.handle, false);
     HUD::_UI_PROMPT_SET_VISIBLE(p.handle, false);
     HUD::_UI_PROMPT_REGISTER_END(p.handle);
     p.created = true;
-    HR_INFO("Prompt: created \"%s\" (handle %d, control 0x%08X, group 0x%08X)", p.text, p.handle, p.control, kGroup);
+    HR_INFO("Prompt: created \"%s\" (%s, handle %d, control 0x%08X, valid=%d)", p.text, p.grouped ? "group" : "plain, like M1", p.handle, p.control, HUD::_UI_PROMPT_IS_VALID(p.handle));
 }
 
 bool update(One& p, bool visible) {
@@ -62,15 +75,33 @@ bool update(One& p, bool visible) {
     return visible && HUD::_UI_PROMPT_IS_JUST_PRESSED(p.handle);
 }
 
+// Once a second while the prompts should be on screen: what the game says about each (there is no "is visible" native: visible is
+// what we asked for).
+void logState() {
+    const ULONGLONG now = GetTickCount64();
+    if (now - g_lastState < 1000) return;
+    g_lastState = now;
+    for (One* p : kAll)
+        if (p->created)
+            HR_DEBUG("prompt state: \"%s\" (%s) asked visible=%d, game: valid=%d enabled=%d active=%d", p->text, p->grouped ? "group" : "plain", p->shown ? 1 : 0,
+                     HUD::_UI_PROMPT_IS_VALID(p->handle), HUD::_UI_PROMPT_IS_ENABLED(p->handle), HUD::_UI_PROMPT_IS_ACTIVE(p->handle));
+    HR_DEBUG("prompt state: group 0x%08X active page %d", kGroup, HUD::_UI_PROMPT_GET_GROUP_ACTIVE_PAGE(kGroup));
+}
+
 }  // namespace
 
 Pressed tick(bool showStore, bool showList) {
     Pressed r;
     if (g_failed) return r;
     try {
-        r.store = update(g_store, showStore);
-        r.list = update(g_list, showList);
-        if (showStore || showList) HUD::_UI_PROMPT_SET_ACTIVE_GROUP_THIS_FRAME(kGroup, varString("Hitchrail"), 0, 0, 0, 0);
+        const bool a = update(g_store, showStore), b = update(g_list, showList);
+        const bool c = update(g_storeG, showStore), d = update(g_listG, showList);
+        r.store = a || c;  // both styles use the same control: one press is one action
+        r.list = b || d;
+        if (showStore || showList) {
+            HUD::_UI_PROMPT_SET_ACTIVE_GROUP_THIS_FRAME(kGroup, varString("Hitchrail"), 1, 0, 0, 0);
+            logState();
+        }
     } catch (...) {
         g_failed = true;
         HR_ERROR("Prompt: unexpected exception, the prompts are disabled until the game restarts");
@@ -80,7 +111,7 @@ Pressed tick(bool showStore, bool showList) {
 }
 
 void shutdown() {
-    for (One* p : {&g_store, &g_list})
+    for (One* p : kAll)
         if (p->created) {
             HUD::_UI_PROMPT_DELETE(p->handle);
             p->created = false;
