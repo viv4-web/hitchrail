@@ -3,6 +3,7 @@
 
 #include "Limits.h"
 #include "Log.h"
+#include "Rotation.h"
 
 #include <string>
 #include <vector>
@@ -17,6 +18,7 @@ struct Config {
     bool showPrompt = true;                  // the "Hitchrail stable" prompt
     bool autoStore = true;                   // store a former saddle horse when the player is more than 50 m away from it
     bool ignoreStoryGate = false;            // Debug only: ignore the "stables are not open yet" gate (testing)
+    rotation::Detector storyGateDetector = rotation::Detector::Shadow;  // StoryGateDetector=shadow|on|off, see Rotation.h
     bool writeTestRecord = false;            // hidden debug flag, see docs/ARCHITECTURE.md
     bool plainMenu = false;                  // hidden: no game textures and no font tags, plain rectangles
     std::string fontTitle;                   // hidden, opt-in experiment (unverified): game font tag name; empty = plain default font, no markup

@@ -132,6 +132,14 @@ void tick() {
     finish("complete");
 }
 
+bool readGlobal(int index, unsigned long long& value) {
+    if (index < 0 || index >= kPageSlots) return false;
+    const std::uint64_t* p = sh::getGlobalPtr(index);
+    if (!p || !readable(p, sizeof(std::uint64_t))) return false;
+    value = *p;
+    return true;
+}
+
 bool active() { return g.active; }
 
 int percent() { return g.active ? static_cast<int>(100LL * g.next / kMaxIndex) : 0; }

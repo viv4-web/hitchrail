@@ -22,6 +22,9 @@ bool active();
 int percent();  // 0..100 while active
 // The finished dump's message for the menu, once; empty if there is none.
 bool takeResult(std::string& text);
+// One global, read safely: false if the index is outside page 0 (never asks Script Hook for another page), the pointer is null or the
+// slot is not committed, readable memory (VirtualQuery). Used by the story detector.
+bool readGlobal(int index, unsigned long long& value);
 // The script restarted (save load): drop an unfinished dump, keep the flushed part of the file.
 void abort();
 

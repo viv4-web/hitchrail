@@ -4,6 +4,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [0.1.0-rot8] - unreleased (story detector in shadow mode, test build)
+- New: a story detector that reads two script globals (249 and 35740, found by diffing the rot7b/rot7c dumps; 35253 is logged beside them for reference). Open only if both are exactly 1, Closed only if both are exactly 0, anything else (unreadable, another value, one of each) is Unknown, logged as "story gate: unexpected value (index N = 0x...)". It reads nothing unless RDR2.exe is exactly 1.0.1491.50, only touches page 0 of the globals, and checks the slot with VirtualQuery.
+- Shadow mode (default): the gate does NOT change. It stays locked unless the Debug "Ignore story gate" is on. The log gets "story gate shadow: 249=X 35740=Y -> Open/Closed/Unknown (gate actually: locked/ignored)" at script start, 10 s later, and each time the F7 menu opens.
+- New ini key StoryGateDetector=shadow|on|off (default shadow). "on" makes the gate follow the detector (Unknown counts as locked); "off" reads nothing.
+- Host tests cover the truth table, the parsing and the "shadow never changes the gate" rule. Whether 249 and 35740 really are the unlock is not known yet: that is what the shadow log is for.
+
 ## [0.1.0-rot7b] - unreleased (globals dump crash fix, test build)
 - Fixed: "Dump script globals" closed the game at once (rot7). The dump asked Script Hook for up to 16 pages of globals; Script Hook does not check its page table, so a page the game never allocated is a null dereference inside Script Hook, which no check on our side catches. The log of that run ends at "Menu opened", so how far it got is not known.
 - The dump now reads only global indices below 300,000 (pages 0 and 1), one 4 KB chunk at a time, each checked with VirtualQuery (committed, readable, no guard page) before it is read. The file and the log are flushed after every 65,536-slot block ("dump: block N done"), and "dump: page N next" is logged before a page is first touched, so a crash would show where it stopped. The work is spread over frames (6 ms each) and the notice line shows "Dumping... N%" (the whole range is about 600 chunks, so it may take only a few frames). The zip still ships Hitchrail.ini.example, never Hitchrail.ini.

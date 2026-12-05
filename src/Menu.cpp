@@ -804,6 +804,7 @@ void step() {
                 g_selected = 0;
                 g_prevEsc = true;
                 HR_INFO("Menu opened (%llu stored horse(s))%s", static_cast<unsigned long long>(Storage::count()), StoryGate::ignored() ? ", story gate IGNORED (Debug setting)" : "");
+                StoryGate::logShadow("menu opened");
                 UiPrompt::tick(false, false);
                 if (cfg.writeTestRecord) {
                     const bool ok = Storage::upsert(Storage::makeTestRecord());
