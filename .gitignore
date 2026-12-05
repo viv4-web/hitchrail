@@ -2,3 +2,7 @@ build/
 *.asi
 *.zip
 *.log
+
+# Local game logs pasted in for analysis, never committed
+probe1-Hitchrail.log
+*-Hitchrail.log

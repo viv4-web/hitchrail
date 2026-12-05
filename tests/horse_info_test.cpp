@@ -28,6 +28,7 @@ int main() {
     CHECK(std::strcmp(horse::pedModelName(0xC8DA3400u), "A_C_Horse_Arabian_White") == 0);
     CHECK(std::strcmp(horse::pedModelName(0x400B3937u), "A_C_Horse_TennesseeWalker_Chestnut") == 0);
     CHECK(std::strcmp(horse::pedModelName(0xA27B73FEu), "U_M_M_BwmStablehand_01") == 0);
+    CHECK(std::strcmp(horse::pedModelName(0x8649EF17u), "S_M_M_LiveryWorker_01") == 0);
     CHECK(horse::pedModelName(0x12345678u) == nullptr);
 
     CHECK(horse::label(0x2FD9844Au) == "Shire Raven Black");
