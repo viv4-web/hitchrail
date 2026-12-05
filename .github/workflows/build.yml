@@ -32,6 +32,8 @@ jobs:
           ./horse_info_test
           g++ -std=c++20 -Wall -Wextra -Isrc tests/rotation_test.cpp -o rotation_test
           ./rotation_test
+          g++ -std=c++20 -Wall -Wextra -Isrc tests/appearance_test.cpp -o appearance_test
+          ./appearance_test
           g++ -std=c++20 -Wall -Wextra -Isrc tests/scene_test.cpp -o scene_test
           ./scene_test
           g++ -std=c++20 -Wall -Wextra -Isrc tools/scene_dump.cpp -o scene_dump

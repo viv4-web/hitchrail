@@ -4,6 +4,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [0.1.0-rot2] - unreleased (rotation fixes, test build)
+
+### Changed (all three fixes are best guesses, untested in game until the next log; see docs/NATIVES.md)
+- **Prompts never rendered** in rot1 (log said "shown"). The two prompts were free-standing and sat next to the game's own stablehand prompt group; they are now one prompt group "Hitchrail" (`_UI_PROMPT_SET_GROUP`, `_UI_PROMPT_SET_ACTIVE_GROUP_THIS_FRAME`). They show within 6 m of the stable entrance (where the game opens its stable menu), not within 3 m of the worker. Debug log line `prompts: visible/hidden ... m from the entrance`.
+- **Take-out look:** the record keeps every meta-ped asset layer (drawable, albedo, normal, material, palette, tints; schema 2, old records still load). Take out dresses the horse invisibly, applies them, compares with the record (both lists and each difference in the log), tries the outfit presets if different and keeps the best.
+- **Taken-out horse counted as someone else's:** `SET_PED_OWNS_ANIMAL(player ped, horse, true)` before `SET_PED_AS_TEMP_PLAYER_HORSE`, retried for a few frames; `SET_ENTITY_AS_NO_LONGER_NEEDED` only after settling (rot1 did it at once). All getters logged right after spawn and 2 s later with a GOAL line (temp = horse, owner-of-mount 255, animal owner = player ped).
+- Records are now schema 2: a build older than rot2 cannot read a file saved by rot2 (it falls back to the `.bak`). Stored asset layers may include saddle or tack layers if the horse still wore them when stored (components are filtered, layers cannot be).
+- `findStablehand` now looks within 60 m (was 40).
+- Take-out spawns at the stablehand (the ped within 60 m, else the stable table's stablehand point, Valentine (-364, 796)), not at the table point.
+
+### Added
+- `tests/appearance_test.cpp`; schema tests.
+
 ## [0.1.0-rot1] - unreleased (rotation build, test build)
 
 ### Added

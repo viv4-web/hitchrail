@@ -24,11 +24,14 @@ struct State {
     const char* source = "table";   // what nearestDistance was measured to: "stablehand" (a ped found at runtime) or "table"
     float stableX = 0, stableY = 0, stableZ = 0;  // the point it was measured to
     int stablehand = 0;      // the stablehand ped handle when source is "stablehand", else 0
-    bool atDesk = false;     // on foot and close enough to use the stablehand prompts: within kDeskRange of the stablehand,
-                             // or within StableRadius of the table point when no stablehand was found
+    float tableDistance = -1.0f;      // horizontal distance to the nearest stable's entrance point (table), -1 if unknown
+    float handX = 0, handY = 0, handZ = 0;  // the stablehand's position: the ped if found, else the table's stablehand point
+    bool atDesk = false;     // on foot, context Ok, and within kDeskRange of the stable entrance: the Hitchrail prompts show
 };
 
-constexpr float kDeskRange = 3.0f;  // metres, horizontal
+// The game opens its stable menu when the player walks into the stable building, not by talking to the worker, so the
+// prompts are tied to the entrance area, not to a 3 m radius around the worker (who gets annoyed at close range).
+constexpr float kDeskRange = 6.0f;  // metres, horizontal
 
 // Re-evaluate now (at most once per frame is enough).
 State evaluate(float stableRadius);

@@ -7,7 +7,7 @@ using nlohmann::json;
 namespace {
 
 const char* const kTopKnown[] = {"schema", "horses"};
-const char* const kHorseKnown[] = {"id", "name", "model", "gender", "components", "bond", "stats", "storedAt"};
+const char* const kHorseKnown[] = {"id", "name", "model", "gender", "components", "assets", "bond", "stats", "storedAt"};
 
 template <size_t N>
 bool isKnown(const std::string& key, const char* const (&known)[N]) {
@@ -65,6 +65,19 @@ bool parseHorse(const json& j, HorseRecord& h, std::string& error) {
             h.components.push_back(c.get<std::string>());
         }
     }
+    if (auto it = j.find("assets"); it != j.end()) {
+        if (!it->is_array()) {
+            error = "field 'assets' must be an array";
+            return false;
+        }
+        for (const json& c : *it) {
+            if (!c.is_string()) {
+                error = "field 'assets' must hold strings";
+                return false;
+            }
+            h.assets.push_back(c.get<std::string>());
+        }
+    }
     if (auto it = j.find("bond"); it != j.end()) {
         if (!it->is_object() || !getInt(*it, "level", h.bondLevel, error) || !getInt(*it, "xp", h.bondXp, error)) {
             if (error.empty()) error = "field 'bond' must be an object";
@@ -96,6 +109,7 @@ std::string serialize(const Data& data) {
         j["model"] = h.model;
         j["gender"] = h.gender;
         j["components"] = h.components;
+        if (!h.assets.empty()) j["assets"] = h.assets;
         j["bond"] = {{"level", h.bondLevel}, {"xp", h.bondXp}};
         j["stats"] = h.stats;
         j["storedAt"] = h.storedAt;
@@ -117,8 +131,8 @@ bool parse(const std::string& text, Data& out, std::string& error) {
             return false;
         }
         const int schema = root["schema"].get<int>();
-        if (schema != kSchema) {
-            error = "unsupported schema " + std::to_string(schema) + " (this build reads schema " +
+        if (schema < kMinSchema || schema > kSchema) {
+            error = "unsupported schema " + std::to_string(schema) + " (this build reads schema " + std::to_string(kMinSchema) + " to " +
                     std::to_string(kSchema) + ")";
             return false;
         }
