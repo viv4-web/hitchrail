@@ -4,6 +4,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [0.1.0-rot7b] - unreleased (globals dump crash fix, test build)
+- Fixed: "Dump script globals" closed the game at once (rot7). The dump asked Script Hook for up to 16 pages of globals; Script Hook does not check its page table, so a page the game never allocated is a null dereference inside Script Hook, which no check on our side catches. The log of that run ends at "Menu opened", so how far it got is not known.
+- The dump now reads only global indices below 300,000 (pages 0 and 1), one 4 KB chunk at a time, each checked with VirtualQuery (committed, readable, no guard page) before it is read. The file and the log are flushed after every 65,536-slot block ("dump: block N done"), and "dump: page N next" is logged before a page is first touched, so a crash would show where it stopped. The work is spread over frames (6 ms each) and the notice line shows "Dumping... N%" (the whole range is about 600 chunks, so it may take only a few frames). The zip still ships Hitchrail.ini.example, never Hitchrail.ini.
+- The main menu subtitle now says "(story gate ignored)" while the Debug-only Ignore story gate setting is on, and the log line "Menu opened" says so too. The default is unchanged: locked, and the override works only at log level Debug.
+
 ## [0.1.0-rot7] - unreleased (globals dump, test build)
 
 From logs/rot6-test.log: the full rotation passed on the backup save (prompt group, store, take-out, honour, sell price, auto-store, reload). Open: the story gate detector, and the zip overwrote the settings.
