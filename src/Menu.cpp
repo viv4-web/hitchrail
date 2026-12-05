@@ -12,6 +12,7 @@
 #include "Profile.h"
 #include "Rotation.h"
 #include "StoryGate.h"
+#include "GlobalsDump.h"
 #include "Log.h"
 #include "ScriptHook.h"
 #include "StableOps.h"
@@ -41,8 +42,8 @@ constexpr Hash kLeft = 0xA65EBAB4;    // INPUT_FRONTEND_LEFT    Arrow Left  / D-
 constexpr Hash kRight = 0xDEB34313;   // INPUT_FRONTEND_RIGHT   Arrow Right / D-pad right
 constexpr Hash kPauseAlt = 0x4A903C11;  // INPUT_FRONTEND_PAUSE_ALTERNATE  Esc
 
-enum Item { StoreHorse, StoredHorses, Locked, Settings, LogHorses, LogStory, ClearHorses, Close };
-constexpr int ItemCount = 8;
+enum Item { StoreHorse, StoredHorses, Locked, Settings, LogHorses, LogStory, DumpGlobals, ClearHorses, Close };
+constexpr int ItemCount = 9;
 
 // F7 opens this menu anywhere (rot5). The menu is "settings only" when the stable flow is not available (not at a stable, mounted,
 // mission, story gate closed): then only Settings, the Debug tools and Close are shown, and the Locked row says why.
@@ -58,6 +59,7 @@ bool itemVisible(int item) {
         case Locked: return locked;
         case LogHorses:
         case LogStory:
+        case DumpGlobals:
         case ClearHorses: return config().logLevel == log::Level::Debug;
         default: return true;
     }
@@ -283,6 +285,7 @@ std::string itemLabel(int item) {
         case Settings: return "Settings";
         case LogHorses: return "Log nearby horses";
         case LogStory: return "Log story state";
+        case DumpGlobals: return "Dump script globals";
         case ClearHorses: return "Clear stored horses";
         case Close: return "Close";
     }
@@ -353,6 +356,10 @@ void activate(int item) {
             StoryGate::logCandidates("menu item");
             notice("Story state written to Hitchrail.log");
             break;
+        case DumpGlobals: {
+            notice(GlobalsDump::dump("menu"));
+            break;
+        }
         case ClearHorses:
             if (Storage::count() == 0) notice("Nothing to clear");
             else openConfirm(ConfirmKind::Clear);
@@ -371,6 +378,7 @@ const char* itemDescription(int item) {
         case Settings: return "Change how Hitchrail works.";
         case LogHorses: return "Debug: write every horse getter within 15 m to Hitchrail.log.";
         case LogStory: return "Debug: write the story-progress candidate values to Hitchrail.log.";
+        case DumpGlobals: return "Debug: write every non-zero script global to Hitchrail\\globals_*.txt (diff two saves).";
         case ClearHorses: return "Debug: delete every stored horse of this profile.";
         case Close: return "Close this menu.";
     }
