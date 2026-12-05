@@ -11,6 +11,7 @@
 #include "Log.h"
 #include "Menu.h"
 #include "StableOps.h"
+#include "UiPrompt.h"
 #include "Storage.h"
 #include "ScriptHook.h"
 #include "Version.h"
@@ -41,6 +42,7 @@ void scriptMain() {
         hr::Storage::migrateLegacy();
         hr::Storage::load();
         hr::StableOps::onScriptStart();
+        hr::UiPrompt::onScriptStart();
         for (;;) {
             hr::Menu::tick();  // never throws
             sh::scriptWait(0);

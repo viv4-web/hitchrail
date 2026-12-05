@@ -110,6 +110,21 @@ Pressed tick(bool showStore, bool showList) {
     return r;
 }
 
+// Script Hook restarts the script on every save load while the DLL stays loaded, and prompts belong to the script instance that
+// registered them. rot2 and rot3 created them once (the logs have one "Prompt: created" per game start, none after the later script
+// starts), so after any save load the handles were probably stale: "shown" in the log, nothing drawn. Create them again every start.
+void onScriptStart() {
+    for (One* p : kAll) {
+        if (p->created && HUD::_UI_PROMPT_IS_VALID(p->handle)) HUD::_UI_PROMPT_DELETE(p->handle);
+        p->created = false;
+        p->shown = false;
+        p->handle = 0;
+    }
+    g_failed = false;
+    g_lastState = 0;
+    HR_INFO("Prompt: script (re)started, prompts will be created again");
+}
+
 void shutdown() {
     for (One* p : kAll)
         if (p->created) {
