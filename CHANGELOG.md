@@ -4,6 +4,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [0.1.0-rot4b] - unreleased (rot4 plus a tighter removal rule)
+
+### Changed
+- **Re-created copy rule (Vivek's decision on the model-only risk):** a record now keeps `stats.pos` (where the horse stood when stored) and, when the auto-store watch saw it, `stats.unsaddled` (where it stood when the saddle came off). Within 3 minutes of a script start a temp horse is removed only if it was never the saddle horse this session, is not ours, is not ridden, its model matches a stored record AND it stands within 50 m of that record's stored or unsaddled position. The log says `exact` (look equal too), `model+position`, or `skipped (too far)` with the distance. A record without a position (stored before rot4b) needs model and look (fingerprint) to match; `skipped (no stored position, look differs)` otherwise. In the rot3 test the copy stood 0.9 m from the unsaddled spot.
+
 ## [0.1.0-rot4] - unreleased (fixes from the rot3 test, test build)
 
 Verified in the rot3 log: ground spawn (spawn point z 115.2 to 115.3 with the player at 116.2 to 116.3, no roof), look 7/7 "same look" on both take-outs, taken-out horse not in the saddle slot (saddle=424706 unchanged, owned=0), saddling it dropped the record, attribute 7 stayed at rank 2 / 428 points after saddling (rot2: reset to rank 1 / 50), auto-store after leaving, despawn return ("gone from the world and was never saddled, back to stored"), prompt zone entered 19 times. The sell price ($120) is Vivek's observation, not in the log.
