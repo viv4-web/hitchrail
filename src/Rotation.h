@@ -41,7 +41,7 @@ inline const char* refusalText(Verdict v) {
     switch (v) {
         case Verdict::Ok: return "";
         case Verdict::Saddled: return "Move your saddle to another horse first.";
-        case Verdict::NotFormer: return "Only the horse you just took your saddle off can be stored.";
+        case Verdict::NotFormer: return "Only your temporary horse can be stored.";
         case Verdict::NotReady: return "That horse can't be stored right now.";
     }
     return "";
@@ -50,7 +50,7 @@ inline const char* refusalText(Verdict v) {
 // ---- Store target ---------------------------------------------------------------------------------------------
 // Which horse the manual "Store at Hitchrail" looks at: the temp (former) horse when it is within range, even when the saddled horse is
 // also in range; only when there is no temp horse in range the saddled horse is named (and refused with "Move your saddle..."), and
-// with neither in range the answer is the "Only the horse you just took your saddle off..." refusal. (rc1 log: saddle horse 1.6 m and temp
+// with neither in range the answer is the "Only your temporary horse can be stored." refusal (1.0.1; before: "Only the horse you just took your saddle off..."). (rc1 log: saddle horse 1.6 m and temp
 // horse 6.1 m away: the temp horse was stored.)
 enum class TargetKind { None, Temp, Saddle };
 inline TargetKind pickTarget(bool tempNear, bool saddleNear) { return tempNear ? TargetKind::Temp : saddleNear ? TargetKind::Saddle : TargetKind::None; }

@@ -37,7 +37,7 @@ static void ownership() {
     { Facts f = former(); f.alive = false; CHECK(check(f) == Verdict::NotReady); }
     { Facts f = former(); f.components = 0; CHECK(check(f) == Verdict::NotReady); }                              // 0 for a moment while the saddle moves
     CHECK(std::string(refusalText(Verdict::Saddled)) == "Move your saddle to another horse first.");
-    CHECK(std::string(refusalText(Verdict::NotFormer)) == "Only the horse you just took your saddle off can be stored.");
+    CHECK(std::string(refusalText(Verdict::NotFormer)) == "Only your temporary horse can be stored.");
     // A stolen horse that was mounted briefly: saddle 0, temp = it. It passes the test (it IS the temp horse), but the
     // auto-store never watches it because it was never the saddle horse (see autoStore()).
     { Facts f = former(); f.saddle = 0; CHECK(check(f) == Verdict::Ok); }
@@ -196,7 +196,7 @@ static void storeTarget() {
     CHECK(pickTarget(false, false) == TargetKind::None);
     // A never-saddled horse that is not the temp horse (a stolen horse 2): not near as temp or saddle, so no target, and the refusal is
     // the "former horse" text. Even handed to check() directly it is NotFormer.
-    CHECK(std::string(refusalText(Verdict::NotFormer)) == "Only the horse you just took your saddle off can be stored.");
+    CHECK(std::string(refusalText(Verdict::NotFormer)) == "Only your temporary horse can be stored.");
     Facts stolen;
     stolen.handle = 3389186; stolen.saddle = 2678274; stolen.temp = 2681346; stolen.exists = true; stolen.alive = true; stolen.components = 9;
     CHECK(check(stolen) == Verdict::NotFormer);
