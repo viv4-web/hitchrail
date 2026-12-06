@@ -482,14 +482,15 @@ Target findTarget() {
     const Vector3 pp = ENTITY::GET_ENTITY_COORDS(me, true, false);
     const Ped temp = PLAYER::_GET_TEMP_PLAYER_HORSE(player), saddle = PLAYER::_GET_SADDLE_HORSE_FOR_PLAYER(player);
     auto isNear = [&](Ped h) { return h != 0 && ENTITY::DOES_ENTITY_EXIST(h) && dist(ENTITY::GET_ENTITY_COORDS(h, true, false), pp) <= kTargetRadius; };
-    if (isNear(temp)) {
+    const rotation::TargetKind kind = rotation::pickTarget(isNear(temp), isNear(saddle));
+    if (kind == rotation::TargetKind::Temp) {
         const rotation::Verdict v = rotation::check(readFacts(temp));
         t.horse = temp;
         t.ok = v == rotation::Verdict::Ok && PED::_GET_RIDER_OF_MOUNT(temp, false) == 0;
         if (!t.ok) t.message = v != rotation::Verdict::Ok ? rotation::refusalText(v) : "Get off the horse first.";
         return t;
     }
-    if (isNear(saddle)) {
+    if (kind == rotation::TargetKind::Saddle) {
         t.horse = saddle;
         t.message = rotation::refusalText(rotation::Verdict::Saddled);
     } else {

@@ -86,9 +86,9 @@ Result take(int horse) {
     HR_INFO("snapshot: %d asset layer(s) stored", static_cast<int>(rec.assets.size()));
     for (const std::string& a : rec.assets) HR_DEBUG("snapshot: asset %s", a.c_str());
 
-    // Gender: IS_PED_MALE. No native in the pinned DB sets it (restore is by model only).
+    // Gender: IS_PED_MALE, stored in the record (rc2 sets it back with a face feature at take out, see HorseRestore.cpp applyGender).
     const BOOL male = PED::IS_PED_MALE(saddle);
-    HR_DEBUG("snapshot: IS_PED_MALE=%d", male);
+    HR_INFO("snapshot: gender before store: IS_PED_MALE=%d -> record says %s", male, male ? "male" : "female");
 
     // Bonding: the pinned DB has only setters (_SET_MOUNT_BONDING_LEVEL, COMPENDIUM_HORSE_BONDING), so the level cannot be read.
     // The attribute ranks and points are kept: in the rot2 test the take-out horse had lower ranks than the original.

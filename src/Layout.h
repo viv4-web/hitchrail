@@ -58,4 +58,22 @@ inline std::string fitText(const std::string& text, float scale, float maxWidthP
     return text.substr(0, maxChars - 3) + "...";
 }
 
+// Like fitText, but a trailing " (2)" style counter survives the cut: "American Standardbred - Silver Tail Buckskin (2)" keeps its "(2)" so
+// two horses with the same long label stay tell-apart-able.
+inline std::string fitTextKeepTail(const std::string& text, float scale, float maxWidthPx) {
+    const size_t maxChars = static_cast<size_t>(maxWidthPx / (scale * kCharPx));
+    if (text.size() <= maxChars) return text;
+    size_t tailAt = std::string::npos;
+    if (!text.empty() && text.back() == ')') {
+        const size_t open = text.rfind(" (");
+        bool digits = open != std::string::npos && open + 3 < text.size();
+        for (size_t i = open == std::string::npos ? 0 : open + 2; digits && i + 1 < text.size(); ++i) digits = text[i] >= '0' && text[i] <= '9';
+        if (digits) tailAt = open;
+    }
+    if (tailAt == std::string::npos || tailAt == 0) return fitText(text, scale, maxWidthPx);
+    const std::string tail = text.substr(tailAt);
+    if (tail.size() + 4 > maxChars) return fitText(text, scale, maxWidthPx);
+    return fitText(text.substr(0, tailAt), scale, static_cast<float>(maxChars - tail.size()) * scale * kCharPx) + tail;
+}
+
 }  // namespace hr::layout

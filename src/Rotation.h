@@ -47,6 +47,14 @@ inline const char* refusalText(Verdict v) {
     return "";
 }
 
+// ---- Store target ---------------------------------------------------------------------------------------------
+// Which horse the manual "Store at Hitchrail" looks at: the temp (former) horse when it is within range, even when the saddled horse is
+// also in range; only when there is no temp horse in range the saddled horse is named (and refused with "Move your saddle..."), and
+// with neither in range the answer is the "Only the horse you just took your saddle off..." refusal. (rc1 log: saddle horse 1.6 m and temp
+// horse 6.1 m away: the temp horse was stored.)
+enum class TargetKind { None, Temp, Saddle };
+inline TargetKind pickTarget(bool tempNear, bool saddleNear) { return tempNear ? TargetKind::Temp : saddleNear ? TargetKind::Saddle : TargetKind::None; }
+
 // ---- Saddle / tack ----------------------------------------------------------------------------------------
 // Shop categories of the saddle and tack components (log1: _GET_SHOP_ITEM_COMPONENT_CATEGORY): saddle, blanket, stirrups, bedroll-type gear.
 inline constexpr unsigned kTackCategories[] = {0xEFB31921, 0xBAA7E618, 0x17CEB41A, 0x80451C25};

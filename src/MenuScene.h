@@ -42,7 +42,11 @@ struct Row {
     std::string label, value;   // value (if any) is drawn right-aligned
     bool enabled = true;
     bool arrows = true;         // selected value rows get the left/right arrows; lists turn them off
+    float fixedScale = 0;       // > 0: label-only rows draw at exactly this scale and are cut with "..." (the Stored horses list), not shrunk
 };
+// The Stored horses rows: one scale for every row. The longest of the 94 coat labels (44 characters) would need about 0.26 to fit the
+// 392 px row, which is hard to read, so rows use 0.36 (32 characters) and longer labels are cut with "...".
+constexpr float kStoredRowScale = 0.36f;
 struct Hint {
     std::string key, label;
 };
@@ -79,12 +83,18 @@ inline void sprite(std::vector<Prim>& v, const char* dict, const char* tex, floa
     v.push_back(p);
 }
 // Text fitted to maxWidth, left edge at x (align 0), centred on x (1) or ending at x (2).
-inline float text(std::vector<Prim>& v, const std::string& raw, float x, float y, float desired, float maxWidth, int align, Role role, int c = 255, int a = 255) {
+inline float text(std::vector<Prim>& v, const std::string& raw, float x, float y, float desired, float maxWidth, int align, Role role, int c = 255, int a = 255,
+                  float fixedScale = 0) {
     const std::string s = markup::plain(raw);  // no '<' or '>' ever reaches the game by default
     Prim p;
     p.kind = Kind::Text; p.role = role; p.r = p.g = p.b = c; p.a = a;
-    p.scale = layout::fitScale(s.c_str(), desired, maxWidth);
-    p.text = layout::fitText(s, p.scale, maxWidth);
+    if (fixedScale > 0) {
+        p.scale = fixedScale;
+        p.text = layout::fitTextKeepTail(s, p.scale, maxWidth);
+    } else {
+        p.scale = layout::fitScale(s.c_str(), desired, maxWidth);
+        p.text = layout::fitText(s, p.scale, maxWidth);
+    }
     p.w = layout::estimateTextWidthPx(p.text.c_str(), p.scale);
     p.h = p.scale * kLinePx;
     p.l = align == 0 ? x : align == 1 ? x - p.w / 2 : x - p.w;
@@ -118,7 +128,7 @@ inline std::vector<Prim> build(const Model& m, const layout::Screen& screen) {
         const int c = row.enabled ? 255 : 120;
         const float inner = kColW - 2 * kRowPad;
         if (row.value.empty()) {
-            text(v, row.label, kColL + kRowPad, t + 12, 0.42f, inner, 0, Role::Body, c);
+            text(v, row.label, kColL + kRowPad, t + 12, 0.42f, inner, 0, Role::Body, c, 255, row.fixedScale);
         } else {
             // Value right-aligned with room for the selection arrows (game sprites, not '<' '>' characters).
             const float arrow = 26, arrowGap = 8;

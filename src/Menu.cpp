@@ -616,7 +616,7 @@ void drawMenu() {
             m.subtitle = "Stored horses " + std::to_string(n == 0 ? 0 : g_storedSel + 1) + " of " + std::to_string(n);
             const int first = scene::firstVisible(n, g_storedSel);
             for (int i = first; i < n && i < first + scene::kMaxRows; ++i)
-                m.rows.push_back({labels[i], StableOps::isOut(horses[i].id) ? std::string("out") : horse::dateOnly(horses[i].storedAt), true, false});
+                m.rows.push_back({labels[i], "", true, false, scene::kStoredRowScale});  // no date column: the description line has "stored <date>" / "out now"
             m.selected = g_storedSel - first;
             if (g_storedSel < n) {
                 m.description = labels[g_storedSel] + (StableOps::isOut(horses[g_storedSel].id) ? ", out now" : ", stored " + horse::dateOnly(horses[g_storedSel].storedAt));
