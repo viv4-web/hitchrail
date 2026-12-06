@@ -102,6 +102,19 @@ The game gives mods no way to tell save slots apart, so you choose. Each profile
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Credits
+
+Hitchrail is built on the work of others. Thank you.
+
+- **[Script Hook RDR2](http://www.dev-c.com/rdr2/scripthookrdr2/)** by Alexander Blade: the plugin loader and native interface Hitchrail runs on (required, not included; its SDK is not used or redistributed).
+- **[alloc8or/rdr3-nativedb-data](https://github.com/alloc8or/rdr3-nativedb-data)**: the RDR3 native database (names, hashes, signatures) that `src/natives/natives.h` is generated from. The repository states no licence.
+- **[femga/rdr3_discoveries](https://github.com/femga/rdr3_discoveries)**: input control hashes and the menu texture names. The repository states no licence.
+- **[ScriptHookRDR2DotNet](https://github.com/slipzdev/ScriptHookRDR2DotNet)** (originally by crosire, Zlib licence): the ped model name list (1690 names) used for horse breed and coat labels.
+- **[rexshack-redm/rsg-horses](https://github.com/rexshack-redm/rsg-horses)** (GPL-3.0): only the seven stable-hand map coordinates were read (game-world facts); no code was copied. Which towns have a Story Mode stable: [PowerPyx](https://www.powerpyx.com/).
+- **[nlohmann/json](https://github.com/nlohmann/json)** by Niels Lohmann (MIT): compiled into `Hitchrail.asi`.
+
+The licence texts that require a notice (nlohmann/json, Zlib) are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), which is also in the zip. Details per source: [docs/NATIVES.md](docs/NATIVES.md).
+
 ## Licence
 
-[MIT](LICENSE). Bundles [nlohmann/json](third_party/nlohmann/LICENSE.MIT) (MIT). Hitchrail does not contain or redistribute the Script Hook RDR2 SDK.
+[MIT](LICENSE). Bundles [nlohmann/json](third_party/nlohmann/LICENSE.MIT) (MIT); see Credits. Hitchrail does not contain or redistribute the Script Hook RDR2 SDK.
