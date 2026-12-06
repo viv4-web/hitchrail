@@ -2,7 +2,7 @@
 
 A virtual stable for **Red Dead Redemption 2 Story Mode**. The game keeps only four horses. Hitchrail keeps the rest: when you move your saddle to another horse, the horse you took it off can be stored at Hitchrail and taken out again later. You can keep up to 100 (default 50, see Settings). The game's own four-slot stable and your save file are never touched.
 
-> **Status: 1.0.0-rc2, release candidate, not yet released.** The rotation (store, take out, auto-store), the story detector (game version 1.0.1491.50) and the coat labels passed the rc1 in-game test; the fixed label size is new in this build and not yet tested in game. **Back up your save files before you try it** (see below). See the [CHANGELOG](CHANGELOG.md) and the milestones in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+> **Version 1.0.0.** Tested in game on RDR2 1.0.1491.50 with Script Hook RDR2 1.0.0.1. **Back up your save files before you try it** (see below). A picture-by-picture walkthrough is in the [tutorial](https://claude.ai/artifact/2DqJ8CNT5TXnqSsXhgHreE). See the [CHANGELOG](CHANGELOG.md) and the milestones in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Compatibility
 
@@ -18,9 +18,10 @@ Hitchrail needs nothing else: no .NET, no Visual C++ runtime, no MinGW DLLs.
 
 ## Install
 
-1. Download `Hitchrail-<version>.zip` from the [Releases](../../releases) page.
-2. Copy `Hitchrail.asi` into the game folder, next to `RDR2.exe`. The zip carries `Hitchrail.ini.example` only, so an update never overwrites your settings: Hitchrail writes its own `Hitchrail.ini` on first start (copy the example over it only if you want the commented defaults back).
-3. Start the game in **Story Mode**. `Hitchrail.log` appears next to `RDR2.exe`. If it does not, Script Hook RDR2 is missing or does not match your game version, and Windows refused to load Hitchrail.
+1. Install [Script Hook RDR2](http://www.dev-c.com/rdr2/scripthookrdr2/) next to `RDR2.exe` (see Requirements).
+2. Download `Hitchrail-<version>.zip` from the [Releases](../../releases) page.
+3. Copy `Hitchrail.asi` into the game folder, next to `RDR2.exe`. `Hitchrail.ini` is optional: Hitchrail writes its own on first start. The zip carries it as `Hitchrail.ini.example` so an update never overwrites your settings; to edit the settings by hand, copy the example to `Hitchrail.ini` in the game folder (or just use the in-game Settings).
+4. Start the game in **Story Mode**. `Hitchrail.log` appears next to `RDR2.exe`. If it does not, Script Hook RDR2 is missing or does not match your game version, and Windows refused to load Hitchrail.
 
 ## Uninstall
 
@@ -32,7 +33,7 @@ Mods can get an account banned in RDR Online. **Delete `Hitchrail.asi` (and Scri
 
 ## Back up your saves first
 
-Hitchrail never edits your save file, but it deletes and spawns horses in the live game. This is a test build: **copy your save folder (`Documents\Rockstar Games\Red Dead Redemption 2\Profiles\...`) somewhere safe before you use it**, and use it on a backup save at first. A stored horse's record is written before the horse is removed, and a failed store puts everything back.
+Hitchrail never edits your save file, but it deletes and spawns horses in the live game. **Copy your save folder (`Documents\Rockstar Games\Red Dead Redemption 2\Profiles\...`) somewhere safe before you use it**, and use it on a backup save at first. A stored horse's record is written before the horse is removed, and a failed store puts everything back.
 
 ## How it works: rotation
 
@@ -85,6 +86,13 @@ The game gives mods no way to tell save slots apart, so you choose. Each profile
 - **Switch back:** Settings > Profile, Left/Right to the profile, Enter.
 - **Delete a profile:** not in the menu. Close the game and delete `Hitchrail\stable_<name>.json` (and its `.bak`). Profile names are automatic for now (no rename).
 - **Upgrading:** an old `Hitchrail\stable.json` is renamed to `stable_playthrough-1.json` on first start.
+
+## Known limitations
+
+- A horse taken out of Hitchrail may come back with a different gender (the game can't set it when re-creating the horse).
+- Long breed-and-coat names in Stored horses are cut with "..." (the description line at the bottom has the full name).
+- The story gate (Hitchrail waits until the game's stables open in Chapter 2) works only on RDR2.exe 1.0.1491.50; on any other game version it is skipped.
+- Story Mode only.
 
 ## Report bugs
 

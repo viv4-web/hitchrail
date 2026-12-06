@@ -4,6 +4,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-06
+
+First release. Everything below came in through the 0.1.0 test builds, rc1 and rc2; the rc1 in-game test and the rc2 check (logs/rc1-test.log, logs/rc2-test.log) passed.
+
+- Store the horse you took your saddle off at a stable (**Store at Hitchrail**, or automatically when you ride away), keep as many as you like (default 50, up to 100), and **Take out** any of them from **Stored horses** later. Look, components and attributes are kept; a taken-out horse is yours again once you saddle it.
+- Story gate: Hitchrail waits until the game's stables open (Chapter 2), read from two game values (RDR2.exe 1.0.1491.50 only; skipped on any other version).
+- Stored horses show breed and coat ("Morgan - Bay"), one text size, long names cut with "...".
+- One stable per playthrough (profiles), settings in the in-game menu, F7 opens the menu.
+- Does nothing in Red Dead Online.
+- Known: a taken-out horse may come back with a different gender; long labels are cut with "...".
+
 ## [1.0.0-rc2] - unreleased (release candidate, test build)
 
 From logs/rc1-test.log (the rc1 in-game test passed: gate, rotation, reload, stolen-horse flags).
