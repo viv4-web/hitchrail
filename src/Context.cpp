@@ -2,6 +2,7 @@
 
 #include "HorseInfo.h"
 #include "Log.h"
+#include "StableRules.h"
 #include "data/Stables.h"
 #include "natives/natives.h"
 
@@ -76,28 +77,29 @@ void logChanges(const Flags& f, const State& s) {
     g_haveFlags = true;
 }
 
-// Look for the stable-hand ped within 40 m of the player. GET_PED_NEARBY_PEDS takes an array whose first slot
-// is its capacity and fills the following slots with ped handles (8-byte script slots). Not yet verified in
-// game: if it finds nothing the table is used, and the log says "table".
-bool findStablehand(Ped player, const Vector3& pos, float* ox, float* oy, float* oz, Ped* handle) {
+// Look for the stable-hand ped within kPedSearchRange of the player. GET_PED_NEARBY_PEDS takes an array whose first slot
+// is its capacity and fills the following slots with ped handles (8-byte script slots). A ped counts only with a known
+// model and within kPedAnchorRange of a table stable point (StableRules.h); *site is that stable's table index.
+bool findStablehand(Ped player, const Vector3& pos, float* ox, float* oy, float* oz, Ped* handle, int* site) {
     constexpr int kMax = 32;
     alignas(8) std::int64_t buf[kMax + 1] = {};
     buf[0] = kMax;
     const int n = PED::GET_PED_NEARBY_PEDS(player, reinterpret_cast<Any*>(buf), -1, 0);
-    float bestD = 60.0f;
+    float bestD = stable::kPedSearchRange;
     bool found = false;
     for (int i = 0; i < n && i < kMax; ++i) {
         const Ped p = static_cast<Ped>(buf[i + 1]);
         if (p == 0 || p == player || !ENTITY::DOES_ENTITY_EXIST(p)) continue;
         const Hash model = ENTITY::GET_ENTITY_MODEL(p);
         const Vector3 c = ENTITY::GET_ENTITY_COORDS(p, true, false);
-        const float dx = pos.x - c.x, dy = pos.y - c.y;
-        const float d = std::sqrt(dx * dx + dy * dy);
-        if (model != data::kStablehandModel) continue;
+        const float d = stable::dist2d(pos.x, pos.y, c.x, c.y);
+        int idx = -1;
+        if (!stable::pedCounts(model, c.x, c.y, &idx)) continue;
         if (d < bestD) {
             bestD = d;
             *ox = c.x; *oy = c.y; *oz = c.z;
             *handle = p;
+            *site = idx;
             found = true;
         }
     }
@@ -147,6 +149,34 @@ bool debouncedMission(bool raw) {
 
 }  // namespace
 
+// Every ped within kPedSearchRange of the player with its model hash, at Info level. Called when the menu key is refused for
+// "not near a stable" and from "Log nearby horses", so a stable whose stablehand has an unknown model shows up in the log.
+void logNearbyPeds(const char* why) {
+    const Ped player = PLAYER::PLAYER_PED_ID();
+    const Vector3 pos = ENTITY::GET_ENTITY_COORDS(player, true, false);
+    constexpr int kMax = 32;
+    alignas(8) std::int64_t buf[kMax + 1] = {};
+    buf[0] = kMax;
+    const int n = PED::GET_PED_NEARBY_PEDS(player, reinterpret_cast<Any*>(buf), -1, 0);
+    HR_INFO("peds (%s): GET_PED_NEARBY_PEDS returned %d, player at (%.2f, %.2f, %.2f)", why, n, pos.x, pos.y, pos.z);
+    for (unsigned m : data::kStablehandModels) {
+        const char* kn = horse::pedModelName(m);
+        HR_INFO("peds (%s): known stablehand model 0x%08X (%s)", why, m, kn ? kn : "unknown model");
+    }
+    for (int i = 0; i < n && i < kMax; ++i) {
+        const Ped p = static_cast<Ped>(buf[i + 1]);
+        if (p == 0 || p == player || !ENTITY::DOES_ENTITY_EXIST(p)) continue;
+        const Vector3 c = ENTITY::GET_ENTITY_COORDS(p, true, false);
+        const float d = stable::dist2d(pos.x, pos.y, c.x, c.y);
+        if (d > stable::kPedSearchRange) continue;
+        const Hash m = ENTITY::GET_ENTITY_MODEL(p);
+        const char* name = horse::pedModelName(m);
+        int site = -1;
+        HR_INFO("peds (%s): model 0x%08X (%s) at %.1f m (%.2f, %.2f, %.2f)%s", why, m, name ? name : "unknown model", d, c.x, c.y, c.z,
+                stable::pedCounts(m, c.x, c.y, &site) ? " <- counts as a stablehand" : "");
+    }
+}
+
 unsigned long long lastMissionEdgeMs() { return g_missionEdgeMs; }
 
 State evaluate(float stableRadius) {
@@ -174,8 +204,7 @@ State evaluate(float stableRadius) {
     float hx = 0, hy = 0;
     for (const data::StableSite& site : data::kStables) {
         // Horizontal distance only: the stable-hand sits on a slope or a porch, and height says little.
-        const float dx = pos.x - site.x, dy = pos.y - site.y;
-        const float d = std::sqrt(dx * dx + dy * dy);
+        const float d = stable::dist2d(pos.x, pos.y, site.x, site.y);
         if (best < 0.0f || d < best) {
             best = d;
             s.nearestStable = site.name;
@@ -185,19 +214,25 @@ State evaluate(float stableRadius) {
         }
     }
     s.handX = hx; s.handY = hy; s.handZ = bz;
-    s.tableDistance = std::sqrt((pos.x - hx) * (pos.x - hx) + (pos.y - hy) * (pos.y - hy));
+    s.deskDistance = stable::dist2d(pos.x, pos.y, hx, hy);
     s.source = "table";
-    // Near a known stable (150 m): look for the stable-hand ped itself and measure to it when found.
-    if (best >= 0.0f && best <= 150.0f) {
+    // Within reach of a table point: look for the stable-hand ped (known model, anchored to a table point) and measure to it
+    // when found. No ped found: the table point and the normal StableRadius stay in force.
+    if (stable::worthSearching(pos.x, pos.y)) {
         float px = 0, py = 0, pz = 0;
         Ped hand = 0;
-        if (findStablehand(ped, pos, &px, &py, &pz, &hand)) {
+        int site = -1;
+        if (findStablehand(ped, pos, &px, &py, &pz, &hand, &site)) {
             s.stablehand = hand;
             s.handX = px; s.handY = py; s.handZ = pz;
-            const float dx = pos.x - px, dy = pos.y - py;
+            s.nearestStable = data::kStables[site].name;
+            const data::StableSite& st = data::kStables[site];  // the table side of deskDistance belongs to the stable the ped is at
+            hx = st.sx != 0.0f ? st.sx : st.x;
+            hy = st.sy != 0.0f ? st.sy : st.y;
             s.source = "stablehand";
             bx = px; by = py; bz = pz;
-            best = std::sqrt(dx * dx + dy * dy);
+            best = stable::dist2d(pos.x, pos.y, px, py);
+            s.deskDistance = stable::deskDistance(pos.x, pos.y, true, px, py, hx, hy);
         }
     }
     s.stableX = bx; s.stableY = by; s.stableZ = bz;
@@ -215,7 +250,7 @@ State evaluate(float stableRadius) {
     else if (!f.onFoot) s.reason = Reason::NotOnFoot;
     else if (!f.nearStable) s.reason = Reason::NotNearStable;
     else s.reason = Reason::Ok;
-    s.atDesk = s.reason == Reason::Ok && s.tableDistance >= 0.0f && s.tableDistance <= kDeskRange;
+    s.atDesk = s.reason == Reason::Ok && s.deskDistance >= 0.0f && s.deskDistance <= kDeskRange;
 
     logChanges(f, s);
     if (g_logPeds) {

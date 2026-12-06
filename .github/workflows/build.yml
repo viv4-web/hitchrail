@@ -36,6 +36,8 @@ jobs:
           ./appearance_test
           g++ -std=c++20 -Wall -Wextra -Isrc tests/spawn_test.cpp -o spawn_test
           ./spawn_test
+          g++ -std=c++20 -Wall -Wextra -Isrc tests/stable_rules_test.cpp -o stable_rules_test
+          ./stable_rules_test
           g++ -std=c++20 -Wall -Wextra -Isrc tests/scene_test.cpp -o scene_test
           ./scene_test
           g++ -std=c++20 -Wall -Wextra -Isrc tools/scene_dump.cpp -o scene_dump

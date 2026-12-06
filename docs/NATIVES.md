@@ -75,19 +75,21 @@ The menu key itself (`MenuKey`, default F7) is read with the Win32 `GetAsyncKeyS
 
 ## Stable positions (Context)
 
-`src/data/Stables.h` hard-codes seven positions, from the stable-hand NPC coordinates in [rexshack-redm/rsg-horses](https://github.com/rexshack-redm/rsg-horses) `shared/config.lua` at commit `9f4885a472592042b3b11bdb2372ec5efb3635d2` (a RedM resource; RedM uses the game's own world coordinates). Only numbers were taken, no code. Which towns have a Story Mode stable comes from [PowerPyx](https://www.powerpyx.com/red-dead-redemption-2-stables-locations/): Valentine, Strawberry, Emerald Ranch, Van Horn, Saint Denis, Blackwater, Tumbleweed.
+`src/data/Stables.h` hard-codes seven positions, from the stable-hand NPC coordinates in [rexshack-redm/rsg-horses](https://github.com/rexshack-redm/rsg-horses) `shared/config.lua` at commit `9f4885a472592042b3b11bdb2372ec5efb3635d2` (a RedM resource; RedM uses the game's own world coordinates). Only numbers were taken, no code. Which towns have a Story Mode stable comes from [PowerPyx, Red Dead Redemption 2 Stables Locations](https://www.powerpyx.com/red-dead-redemption-2-stables-locations/) (Valentine, Strawberry, Emerald Ranch, Van Horn, Saint Denis, Blackwater, Tumbleweed).
 
-| Stable | x | y | z |
-| --- | --- | --- | --- |
-| Valentine | -360.00 | 781.00 | 116.00 |
-| Strawberry | -1817.10 | -568.64 | 155.98 |
-| Emerald Ranch | 1393.46 | 353.09 | 87.63 |
-| Van Horn | 2968.86 | 792.97 | 51.40 |
-| Saint Denis | 2512.28 | -1457.33 | 46.31 |
-| Blackwater | -876.85 | -1365.55 | 43.53 |
-| Tumbleweed | -5514.81 | -3040.25 | -2.39 |
+| Stable | x | y | z | Verified in Story Mode |
+| --- | --- | --- | --- | --- |
+| Valentine | -352.00 | 770.00 (stablehand point -364, 796) | 116.00 | yes (positions and the ped model) |
+| Strawberry | -1817.10 | -568.64 | 155.98 | no |
+| Emerald Ranch | 1211.55 | -190.84 | 101.39 | position only: the player stood 7.5 m away (logs/emerald-stable.log); stablehand not seen yet |
+| Van Horn | 2968.86 | 792.97 | 51.40 | no |
+| Saint Denis | 2512.28 | -1457.33 | 46.31 | no |
+| Blackwater | -876.85 | -1365.55 | 43.53 | no |
+| Tumbleweed | -5514.81 | -3040.25 | -2.39 | no |
 
-**Untested except Valentine.** Valentine was corrected from the M1 test log (player used the stable at (-359.94, 781.18, 116.21); refused at (-355.42, 780.53) with 15 m). The others still mark the stable-hand as listed by rsg-horses, which was ~12 m off in Valentine, so expect corrections. `StableRadius` default is 30 m. Whenever the menu key is refused, `Hitchrail.log` prints the player position and the distance to the nearest stable; use that to correct entries or the radius.
+**1.0.0 bug, fixed in 1.0.1:** the Emerald Ranch row held (1393.46, 353.09), the rsg-horses entry `emeraldranch`, a RedM-only addition (different NPC model, `mp_de_u_f_m_doverhill_01`) and not a Story Mode stable. The real stable south of the town is the entry that config labels `rhodes`, (1211.55, -190.84, 101.39). The config also has `colter`. Neither is a Story Mode stable under that name: there is no Rhodes or Colter stable. Beecher's Hope (Epilogue) is not in the table: no evidence that it has a stable (rsg-horses has no entry, PowerPyx lists seven).
+
+**Runtime detection (1.0.1).** `PED::GET_PED_NEARBY_PEDS` (works at Valentine) lists the peds around the player. A ped counts as the stablehand only with a known model (`S_M_M_LiveryWorker_01`, `0x8649EF17`; the rsg-horses model `U_M_M_BwmStablehand_01` is wrong for Valentine) AND within 250 m of a table stable point (`StableRules.h`: covers the RedM coordinate offsets, stops the same model elsewhere from making a stable). When found, the radius check uses the ped's position; the prompts use the nearer of the ped and the table's stablehand point (the ped wanders about 15 m). When no known model is found near a table point, the table point and the normal `StableRadius` apply, and when the menu key is refused for "not near a stable" (and for "Log nearby horses") `Hitchrail.log` lists every ped within 60 m with its model at Info level, so a stable with another model can be added. There is no native to list map blips in the pinned DB (only `GET_BLIP_COORDS` and `GET_BLIP_FROM_ENTITY`), so blip detection is not possible. `StableRadius` default is 30 m.
 
 ## Text and drawing
 
