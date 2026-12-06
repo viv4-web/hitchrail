@@ -66,7 +66,8 @@ add_custom_target(package
   COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_SOURCE_DIR}/dist/Hitchrail.ini" "${STAGE}/Hitchrail.ini.example"
   COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_SOURCE_DIR}/README.md" "${STAGE}/README.md"
   COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_SOURCE_DIR}/LICENSE" "${STAGE}/LICENSE"
+  COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_SOURCE_DIR}/THIRD_PARTY_NOTICES.md" "${STAGE}/THIRD_PARTY_NOTICES.md"
   COMMAND ${CMAKE_COMMAND} -E rm -f "${CMAKE_BINARY_DIR}/${ZIP_NAME}"
-  COMMAND ${CMAKE_COMMAND} -E chdir "${STAGE}" ${CMAKE_COMMAND} -E tar cf "${CMAKE_BINARY_DIR}/${ZIP_NAME}" --format=zip -- Hitchrail.asi Hitchrail.ini.example README.md LICENSE
+  COMMAND ${CMAKE_COMMAND} -E chdir "${STAGE}" ${CMAKE_COMMAND} -E tar cf "${CMAKE_BINARY_DIR}/${ZIP_NAME}" --format=zip -- Hitchrail.asi Hitchrail.ini.example README.md LICENSE THIRD_PARTY_NOTICES.md
   DEPENDS Hitchrail
   COMMENT "Packaging ${ZIP_NAME}")
