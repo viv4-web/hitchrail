@@ -17,6 +17,8 @@ From logs/rot8-test.log: the detector read Closed, Open, Open as expected on the
 - "Log nearby horses" adds an `OWNER/STOLEN FLAGS` line per horse for the stolen-horse test at Valentine.
 - The log says when a script run ended before its 10 s check (the rot8 game-start load had no 10 s line: the player left that save before 10 s of script time).
 - **Online guard:** while a Red Dead Online session is started (`NETWORK_IS_SESSION_STARTED` or `NETWORK_IS_IN_SESSION`, the test the context has always used) Hitchrail does nothing: no prompts, no menu (F7 does nothing), no auto-store, and no stable-file read or write (the Story Mode start-up, including loading the stable file, waits until the session is gone). One INFO line "online session, Hitchrail idle" per stretch, and "online check: ..." at script start with the raw values (`NETWORK_IS_GAME_IN_PROGRESS` and `NETWORK_IS_SESSION_ACTIVE` are logged only, not used, until seen in Story Mode).
+- **Upgrading from a rot8 test build:** its `Hitchrail.ini` has `StoryGateDetector=shadow` written in, which the new default does not override (shadow stays locked). Set it to `on` or delete the key.
+- Known limits: the online natives are untested in Red Dead Online (only known to read 0 in Story Mode); a store or take-out caught mid-way when a session starts is not reset; the "(2)" suffix follows list order, so it can move when an earlier horse is removed; `StoryGateDetector=off` logs nothing; the detector counter cap is 0x7FFFFFFF.
 - Version 1.0.0-rc1; zip `Hitchrail-1.0.0-rc1.zip`.
 
 ## [0.1.0-rot8] - unreleased (story detector in shadow mode, test build)

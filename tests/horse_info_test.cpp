@@ -44,11 +44,18 @@ int main() {
     }
 
     // Coat labels.
-    auto hashOf = [](const char* name) {
+    // The table's spelling of the case varies ("A_C_HORSE_Morgan_Bay"), so look names up ignoring case.
+    auto sameName = [](const char* a, const char* b) {
+        for (; *a && *b; ++a, ++b)
+            if ((*a | 0x20) != (*b | 0x20)) return false;
+        return *a == *b;
+    };
+    auto hashOf = [&](const char* name) {
         for (unsigned i = 0; i < data::kPedModelCount; ++i)
-            if (std::strcmp(data::kPedModels[i].name, name) == 0) return data::kPedModels[i].hash;
+            if (sameName(data::kPedModels[i].name, name)) return data::kPedModels[i].hash;
         return 0u;
     };
+    CHECK(hashOf("A_C_Horse_Morgan_Bay") == 0x790B9F4Bu);
     CHECK(horse::coatLabel(hashOf("A_C_Horse_Morgan_Bay")) == "Morgan - Bay");
     CHECK(horse::coatLabel(0x2FD9844Au) == "Shire - Raven Black");
     CHECK(horse::coatLabel(0x400B3937u) == "Tennessee Walker - Chestnut");
