@@ -50,7 +50,8 @@ constexpr int ItemCount = 9;
 bool g_settingsOnly = false;
 
 // Hidden rows: the two horse items while the story gate is closed or the menu is settings only (Locked takes their place when
-// the gate is closed), and the Debug tools (Log nearby horses, Log story state, Clear stored horses) unless the log level is Debug.
+// the gate is closed), and the Debug items (Log nearby horses, Log story state, Dump script globals, Clear stored horses) unless
+// DebugMenu=1 is set in Hitchrail.ini.
 bool itemVisible(int item) {
     const bool locked = StoryGate::locked();
     switch (item) {
@@ -60,7 +61,7 @@ bool itemVisible(int item) {
         case LogHorses:
         case LogStory:
         case DumpGlobals:
-        case ClearHorses: return config().logLevel == log::Level::Debug;
+        case ClearHorses: return config().debugMenu;
         default: return true;
     }
 }
@@ -79,8 +80,8 @@ int itemAtRow(int row) {
 enum Setting { SetProfile, SetRadius, SetMaxHorses, SetMenuKey, SetPrompt, SetAutoStore, SetLogLevel, SetIgnoreGate };
 constexpr int SettingCount = 8;
 Config g_edit;  // working copy while the Settings screen is open
-// "Ignore story gate" is a Debug-only row: shown while the log level being edited is Debug.
-bool settingVisible(int s) { return s != SetIgnoreGate || g_edit.logLevel == log::Level::Debug; }
+// "Ignore story gate" is a Debug-only row: shown only with DebugMenu=1 in the ini.
+bool settingVisible(int s) { return s != SetIgnoreGate || config().debugMenu; }
 int settingRows() {
     int n = 0;
     for (int i = 0; i < SettingCount; ++i) n += settingVisible(i) ? 1 : 0;
@@ -468,7 +469,6 @@ void changeSetting(int s, int dir) {
         case SetIgnoreGate: g_edit.ignoreStoryGate = !g_edit.ignoreStoryGate; break;
         case SetLogLevel:
             g_edit.logLevel = static_cast<log::Level>((static_cast<int>(g_edit.logLevel) + dir + 4) % 4);
-            if (g_settingSel >= settingRows()) g_settingSel = settingRows() - 1;  // the Debug-only row may have gone
             break;
     }
 }
@@ -581,6 +581,17 @@ std::vector<scene::Hint> hintsBackSelect() {
     return {{g_usingPad ? "B" : "Esc", "Back"}, {g_usingPad ? "A" : "Enter", "Select"}};
 }
 
+// The names shown in Stored horses: "<breed> - <coat>" from each record's model (old records too), the second horse with the same
+// label reads "(2)", and so on. Index matches Storage::data().horses.
+std::vector<std::string> storedLabels() {
+    std::vector<std::string> raw;
+    for (const storage::HorseRecord& r : Storage::data().horses) {
+        unsigned mh = 0;
+        raw.push_back(horse::parseHash(r.model, mh) ? horse::coatLabel(mh) : r.name);
+    }
+    return horse::uniqueLabels(raw);
+}
+
 void drawMenu() {
     refreshScreen();
     dictsUpdate();
@@ -588,8 +599,10 @@ void drawMenu() {
     scene::Model m;
     const auto& horses = Storage::data().horses;
     const storage::HorseRecord* cur = Storage::find(g_curId);
-    unsigned model = 0;
-    if (cur) horse::parseHash(cur->model, model);
+    const std::vector<std::string> labels = storedLabels();
+    std::string curLabel;
+    for (size_t i = 0; i < horses.size(); ++i)
+        if (cur && horses[i].id == cur->id) curLabel = labels[i];
     switch (g_screenId) {
         case Screen::Settings:
             m.subtitle = "Settings";
@@ -603,22 +616,20 @@ void drawMenu() {
             m.subtitle = "Stored horses " + std::to_string(n == 0 ? 0 : g_storedSel + 1) + " of " + std::to_string(n);
             const int first = scene::firstVisible(n, g_storedSel);
             for (int i = first; i < n && i < first + scene::kMaxRows; ++i)
-                m.rows.push_back({horses[i].name, StableOps::isOut(horses[i].id) ? std::string("out") : horse::dateOnly(horses[i].storedAt), true, false});
+                m.rows.push_back({labels[i], StableOps::isOut(horses[i].id) ? std::string("out") : horse::dateOnly(horses[i].storedAt), true, false});
             m.selected = g_storedSel - first;
             if (g_storedSel < n) {
-                unsigned mh = 0;
-                horse::parseHash(horses[g_storedSel].model, mh);
-                m.description = horse::label(mh) + (StableOps::isOut(horses[g_storedSel].id) ? ", out now" : ", stored " + horse::dateOnly(horses[g_storedSel].storedAt));
+                m.description = labels[g_storedSel] + (StableOps::isOut(horses[g_storedSel].id) ? ", out now" : ", stored " + horse::dateOnly(horses[g_storedSel].storedAt));
             }
             m.hints = hintsBackSelect();
             break;
         }
         case Screen::Detail:
-            m.subtitle = cur ? cur->name : "Stored horse";
+            m.subtitle = cur ? curLabel : "Stored horse";
             m.rows = {{"Take out", "", true, false}, {"Back", "", true, false}};
             m.selected = g_detailSel;
-            m.description = g_detailSel == 0 ? (cur && StableOps::isOut(cur->id) ? "Already out. Saddle it, or it returns when it is gone." : "Bring " + (cur ? cur->name : std::string("it")) + " out next to the stablehand.")
-                          : (cur ? horse::label(model) + ", stored " + horse::dateOnly(cur->storedAt) : std::string());
+            m.description = g_detailSel == 0 ? (cur && StableOps::isOut(cur->id) ? "Already out. Saddle it, or it returns when it is gone." : "Bring " + (cur ? curLabel : std::string("it")) + " out next to the stablehand.")
+                          : (cur ? curLabel + ", stored " + horse::dateOnly(cur->storedAt) : std::string());
             m.hints = hintsBackSelect();
             break;
         case Screen::Confirm:
@@ -664,8 +675,8 @@ void step() {
     const bool edge = keyNow && !g_prevKey;
     g_prevKey = keyNow;
     const bool pressed = edge && !ctrl;
-    // Ctrl + menu key (log level Debug): write the horse blocks to the log from anywhere, mounted or not, near a stable or not.
-    if (edge && ctrl && cfg.logLevel == log::Level::Debug) {
+    // Ctrl + menu key (DebugMenu=1): write the horse blocks to the log from anywhere, mounted or not, near a stable or not.
+    if (edge && ctrl && cfg.debugMenu) {
         HorseLog::logNearby("Ctrl+menu key");
         notice("Horses written to Hitchrail.log");
     }
@@ -820,6 +831,10 @@ void step() {
 }
 
 }  // namespace
+
+void goIdle() {
+    if (g_open) closeMenu("online session");
+}
 
 void tick() {
     if (g_broken) return;

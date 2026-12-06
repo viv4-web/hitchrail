@@ -8,6 +8,7 @@
 // game then logs nothing from us. A missing Hitchrail.log therefore means "the import failed to resolve".
 
 #include "Config.h"
+#include "Context.h"
 #include "Log.h"
 #include "GlobalsDump.h"
 #include "Menu.h"
@@ -40,14 +41,37 @@ void scriptMain() {
         HR_INFO("ScriptHookRDR2.dll file version: %s", hookVer.empty() ? "unknown" : hookVer.c_str());
         HR_INFO("RDR2.exe file version: %s", gameVersion().c_str());
         HR_INFO("alive: script thread is running");
-        hr::Storage::setProfile(hr::config().profile);
-        hr::Storage::migrateLegacy();
-        hr::Storage::load();
-        hr::StableOps::onScriptStart();
-        hr::UiPrompt::onScriptStart();
-        hr::GlobalsDump::abort();
-        hr::StoryGate::onScriptStart();
+        // Red Dead Online guard: while an online session is started Hitchrail does nothing at all (no prompts, no menu, no auto-store, no
+        // stable-file reads or writes). The Story Mode start-up below runs the first time the script sees no session; it may be the very
+        // first frame. One INFO line per idle stretch.
+        bool started = false, idleLogged = false;
+        hr::Context::logOnlineProbe();
         for (;;) {
+            if (hr::Context::online()) {
+                if (!idleLogged) {
+                    idleLogged = true;
+                    HR_INFO("online session, Hitchrail idle");
+                    if (started) {
+                        hr::Menu::goIdle();
+                        hr::UiPrompt::shutdown();  // remove the prompts; onScriptStart below creates them again when Story Mode is back
+                    }
+                    started = false;
+                }
+                sh::scriptWait(500);
+                continue;
+            }
+            if (!started) {
+                if (idleLogged) HR_INFO("Story Mode again, Hitchrail active");
+                idleLogged = false;
+                started = true;
+                hr::Storage::setProfile(hr::config().profile);
+                hr::Storage::migrateLegacy();
+                hr::Storage::load();
+                hr::StableOps::onScriptStart();
+                hr::UiPrompt::onScriptStart();
+                hr::GlobalsDump::abort();
+                hr::StoryGate::onScriptStart();
+            }
             hr::Menu::tick();  // never throws
             sh::scriptWait(0);
         }

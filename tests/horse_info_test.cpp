@@ -43,6 +43,37 @@ int main() {
         CHECK(!l.empty() && l.find('_') == std::string::npos && l.find("  ") == std::string::npos && l[0] != ' ' && l.back() != ' ');
     }
 
+    // Coat labels.
+    // The table's spelling of the case varies ("A_C_HORSE_Morgan_Bay"), so look names up ignoring case.
+    auto sameName = [](const char* a, const char* b) {
+        for (; *a && *b; ++a, ++b)
+            if ((*a | 0x20) != (*b | 0x20)) return false;
+        return *a == *b;
+    };
+    auto hashOf = [&](const char* name) {
+        for (unsigned i = 0; i < data::kPedModelCount; ++i)
+            if (sameName(data::kPedModels[i].name, name)) return data::kPedModels[i].hash;
+        return 0u;
+    };
+    CHECK(hashOf("A_C_Horse_Morgan_Bay") == 0x790B9F4Bu);
+    CHECK(horse::coatLabel(hashOf("A_C_Horse_Morgan_Bay")) == "Morgan - Bay");
+    CHECK(horse::coatLabel(0x2FD9844Au) == "Shire - Raven Black");
+    CHECK(horse::coatLabel(0x400B3937u) == "Tennessee Walker - Chestnut");
+    CHECK(horse::coatLabel(hashOf("A_C_Horse_Arabian_RedChestnut_PC")) == "Arabian - Red Chestnut");
+    CHECK(horse::coatLabel(hashOf("A_C_HORSE_KENTUCKYSADDLE_BLACK")) == "Kentucky Saddler - Black");
+    CHECK(horse::coatLabel(hashOf("A_C_Horse_AmericanPaint_Greyovero")) == "American Paint - Grey Overo");
+    CHECK(horse::coatLabel(hashOf("A_C_Horse_EagleFlies")) == horse::label(hashOf("A_C_Horse_EagleFlies")));  // no known breed: label()
+    CHECK(horse::coatLabel(0x12345678u) == "Horse 0x12345678");
+    for (unsigned i = 0; i < data::kPedModelCount; ++i) {
+        if (std::strncmp(data::kPedModels[i].name, "A_C_Horse_", 10) != 0) continue;
+        const std::string l = horse::coatLabel(data::kPedModels[i].hash);
+        CHECK(!l.empty() && l.find('_') == std::string::npos && l.find("  ") == std::string::npos && l[0] != ' ' && l.back() != ' ');
+    }
+    // Duplicates get a suffix: second "(2)", third "(3)"; others untouched.
+    const std::vector<std::string> dup = horse::uniqueLabels({"Morgan - Bay", "Shire - Raven Black", "Morgan - Bay", "Morgan - Bay"});
+    CHECK(dup[0] == "Morgan - Bay" && dup[1] == "Shire - Raven Black" && dup[2] == "Morgan - Bay (2)" && dup[3] == "Morgan - Bay (3)");
+    CHECK(horse::uniqueLabels({}).empty());
+
     unsigned h = 0;
     CHECK(horse::parseHash("0x2FD9844A", h) && h == 0x2FD9844Au);
     CHECK(horse::parseHash("2fd9844a", h) && h == 0x2FD9844Au);

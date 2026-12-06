@@ -189,43 +189,49 @@ static void storeNotice() {
 }
 
 static void gates() {
-    CHECK(debugGateOpen(true) && !debugGateOpen(false));
-    CHECK(storyLocked(Story::Closed, false));
-    CHECK(!storyLocked(Story::Closed, true));    // "Ignore story gate"
-    CHECK(!storyLocked(Story::Open, false));
-    CHECK(storyLocked(Story::Unknown, false));   // rot5: no detector means locked
-    CHECK(!storyLocked(Story::Unknown, true));   // ... unless the Debug override is on
-    CHECK(!storyLocked(Story::Open, false));
-    CHECK(storyLocked(Story::Closed, false));
     CHECK(std::string(storyLockedText()) == "Stables aren't open yet");
+    // gateLocked(detector, versionOk, detected, ignore)
+    // On: only Open unlocks; Closed and Unknown lock.
+    CHECK(!gateLocked(Detector::On, true, Story::Open, false));
+    CHECK(gateLocked(Detector::On, true, Story::Closed, false));
+    CHECK(gateLocked(Detector::On, true, Story::Unknown, false));
+    // The Debug override beats everything.
+    CHECK(!gateLocked(Detector::On, true, Story::Closed, true));
+    CHECK(!gateLocked(Detector::Shadow, true, Story::Closed, true));
+    // An untested game version never locks, in every mode and whatever the detector says.
+    for (Detector d : {Detector::On, Detector::Shadow, Detector::Off})
+        for (Story s : {Story::Open, Story::Closed, Story::Unknown}) CHECK(!gateLocked(d, false, s, false));
+    // Off never locks. Shadow keeps the old rule: locked.
+    CHECK(!gateLocked(Detector::Off, true, Story::Closed, false));
+    CHECK(gateLocked(Detector::Shadow, true, Story::Open, false));
 }
 
 static void detector() {
     auto F = [](bool ok, unsigned long long v) { FlagRead f; f.ok = ok; f.value = v; return f; };
+    // The rule: Open = 249 == 1 and 35740 >= 1; Closed = both 0; anything else Unknown.
     CHECK(storyFromFlags(F(true, 1), F(true, 1)) == Story::Open);
+    CHECK(storyFromFlags(F(true, 1), F(true, 2)) == Story::Open);          // rot8 log: the 24 Feb 1899 save read 249=1, 35740=2
+    CHECK(storyFromFlags(F(true, 1), F(true, 0x7FFFFFFFull)) == Story::Open);
     CHECK(storyFromFlags(F(true, 0), F(true, 0)) == Story::Closed);
     CHECK(storyFromFlags(F(true, 1), F(true, 0)) == Story::Unknown);
     CHECK(storyFromFlags(F(true, 0), F(true, 1)) == Story::Unknown);
-    CHECK(storyFromFlags(F(true, 2), F(true, 1)) == Story::Unknown);       // not exactly 0 or 1
-    CHECK(storyFromFlags(F(true, 1), F(true, 0xFFFFFFFFull)) == Story::Unknown);
-    CHECK(storyFromFlags(F(true, 0), F(true, 0x100000000ull)) == Story::Unknown);  // upper half set: not 0
+    CHECK(storyFromFlags(F(true, 0), F(true, 2)) == Story::Unknown);
+    CHECK(storyFromFlags(F(true, 2), F(true, 1)) == Story::Unknown);       // 249 is exactly 0 or 1
+    CHECK(storyFromFlags(F(true, 1), F(true, 0xFFFFFFFFull)) == Story::Unknown);   // negative int32: not a counter
+    CHECK(storyFromFlags(F(true, 0), F(true, 0x100000000ull)) == Story::Unknown);
     CHECK(storyFromFlags(F(false, 1), F(true, 1)) == Story::Unknown);      // unreadable
     CHECK(storyFromFlags(F(true, 1), F(false, 0)) == Story::Unknown);
-    CHECK(flagUnexpected(F(true, 5)) && !flagUnexpected(F(true, 1)) && !flagUnexpected(F(false, 5)));
-    Detector d = Detector::On;
+    Detector d = Detector::Off;
     CHECK(parseDetector("Shadow", d) && d == Detector::Shadow);
     CHECK(parseDetector(" ON ", d) && d == Detector::On);
     CHECK(parseDetector("off", d) && d == Detector::Off);
     d = Detector::On;
     CHECK(!parseDetector("1", d) && d == Detector::On);                    // bad text leaves the caller's default
     CHECK(!parseDetector("", d));
-    // Shadow and Off never change the gate; On follows the detector, and everything but Open is locked.
-    CHECK(gateStory(Detector::Shadow, Story::Open) == Story::Unknown && storyLocked(gateStory(Detector::Shadow, Story::Open), false));
+    // The gate only sees the detector's answer in On mode.
+    CHECK(gateStory(Detector::Shadow, Story::Open) == Story::Unknown);
     CHECK(gateStory(Detector::Off, Story::Open) == Story::Unknown);
-    CHECK(!storyLocked(gateStory(Detector::On, Story::Open), false));
-    CHECK(storyLocked(gateStory(Detector::On, Story::Closed), false));
-    CHECK(storyLocked(gateStory(Detector::On, Story::Unknown), false));
-    CHECK(!storyLocked(gateStory(Detector::Shadow, Story::Closed), true));   // the Debug override still works
+    CHECK(gateStory(Detector::On, Story::Open) == Story::Open);
 }
 
 int main() {

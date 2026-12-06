@@ -2,7 +2,7 @@
 
 A virtual stable for **Red Dead Redemption 2 Story Mode**. The game keeps only four horses. Hitchrail keeps the rest: when you move your saddle to another horse, the horse you took it off can be stored at Hitchrail and taken out again later. You can keep up to 100 (default 50, see Settings). The game's own four-slot stable and your save file are never touched.
 
-> **Status: 0.1.0-rot8, test build, not yet released.** Storing and taking out has had in-game tests up to rot3; the rot4 to rot6 fixes (the extra horse after reload, honour on mounting, the group-only prompts, the store notice) are untested. It works only at log level Debug (Settings > Log level). **Back up your save files before you try it** (see below). See the [CHANGELOG](CHANGELOG.md) and the milestones in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+> **Status: 1.0.0-rc1, release candidate, not yet released.** The rotation (store, take out, auto-store) passed the rot6 in-game test; the story detector (game version 1.0.1491.50 only) and the coat labels are new in this build and not yet tested in game. **Back up your save files before you try it** (see below). See the [CHANGELOG](CHANGELOG.md) and the milestones in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Requirements
 
@@ -44,10 +44,10 @@ Rules: the horse you are saddled on and any other horse are refused ("Move your 
 Inside or at the stable (on foot, within about 10 m of the stablehand, not in a mission or cutscene, not wanted) a **Hitchrail** prompt group appears with two prompts: **Store at Hitchrail** (F, only when a horse you just took your saddle off is within 15 m) and **Stored horses** (R). You can also press `F7` to open the menu (arrow keys or D-pad, Enter or A to select, Esc, Backspace or B to go back). Since rot5 it opens anywhere except online, dead or in a cutscene; away from a stable, mounted, in a mission or while the story gate is closed it shows Settings only (Store, Stored horses and Take out need a stable).
 
 - **Store at Hitchrail:** as above. If anything fails the horse stays and you see why. Hitchrail holds up to **Max stored horses** (Settings, default 50).
-- **Stored horses:** your horses with the stored date, or "out" while a taken-out horse is in the world. Pick one, then **Take out**: the horse appears on the ground outside, near the stablehand, with the look it was stored with (unverified, see the CHANGELOG). Bonding level cannot be read, but the attribute values that follow it (index 7 looks like the bond) are stored and written back at take out and after saddling (untested). A taken-out horse that you never saddle and that disappears goes back to "stored" (also after a restart of the game).
+- **Stored horses:** your horses named by breed and coat ("Morgan - Bay"; a second horse with the same look reads "(2)") with the stored date, or "out" while a taken-out horse is in the world. Pick one, then **Take out**: the horse appears on the ground outside, near the stablehand, with the look it was stored with (unverified, see the CHANGELOG). Bonding level cannot be read, but the attribute values that follow it (index 7 looks like the bond) are stored and written back at take out and after saddling (untested). A taken-out horse that you never saddle and that disappears goes back to "stored" (also after a restart of the game).
 - **Auto-store:** see above; Settings > Auto-store.
-- **Story gate:** the game's stables open in Chapter 2. Since rot5 Hitchrail stays out of the way until then: no prompts, store, take-out or auto-store, and F7 shows "Stables aren't open yet" with Settings only. **No detector is known yet, so the gate is locked by default**; the Debug-only Settings > Ignore story gate overrides it for testing (see docs/NATIVES.md).
-- Debug log level only: **Dump script globals** (writes Hitchrail\globals_*.txt over a few frames, the menu line shows the progress; for finding the story gate), **Log story state**, **Log nearby horses** (also Ctrl+menu key), **Clear stored horses** (asks first), Settings > **Ignore story gate**.
+- **Story gate:** the game's stables open in Chapter 2. Since rot5 Hitchrail stays out of the way until then: no prompts, store, take-out or auto-store, and F7 shows "Stables aren't open yet" with Settings only. Hitchrail reads two values from the game to tell (`StoryGateDetector=on`, the default; see docs/NATIVES.md). It only knows them for RDR2.exe **1.0.1491.50**: on any other game version the check is skipped (one warning in the log) and Hitchrail always works. `StoryGateDetector=off` also skips it.
+- Only with `DebugMenu=1` in `Hitchrail.ini` (default `0`, for testing): **Dump script globals** (writes Hitchrail\globals_*.txt over a few frames, the menu line shows the progress), **Log story state**, **Log nearby horses** (also Ctrl+menu key; it logs the owner and stolen flags), **Clear stored horses** (asks first), Settings > **Ignore story gate**.
 
 What is kept: the model (breed), its components other than saddle and tack, the exact look (every asset layer with its tints, since 0.1.0-rot2; older records keep a random coat on take-out), and gender. **Not kept yet:** the name you gave the horse (no way to read it was found, so the breed name is used), bonding level, stats, cores, saddlebag contents.
 
@@ -63,7 +63,9 @@ You can change everything in the game: menu > **Settings**. Left/Right (or D-pad
 | `StableRadius` | 5 to 50 metres, steps of 5 | `30` |
 | `MaxStoredHorses` | 10 to 100, steps of 10; Store is refused when full | `50` |
 | `AutoStore` | `1` stores a former saddle horse when you are more than 50 m away, `0` turns that off | `1` |
-| `IgnoreStoryGate` | Debug only: `1` ignores the "stables not open yet" check | `0` |
+| `StoryGateDetector` | `on` follows the game, `off` never locks, `shadow` only logs (test mode); a missing key means `on` | `on` |
+| `DebugMenu` | `1` shows the Debug items and Ctrl+menu key (testing) | `0` |
+| `IgnoreStoryGate` | Testing only, needs `DebugMenu=1`: `1` ignores the "stables not open yet" check | `0` |
 | `Profile` | Name of the active profile (see below); change it in Settings | `Playthrough 1` |
 | `ShowPrompt` | `1` shows the stablehand prompts, `0` hides them | `1` |
 | `LogLevel` | `Error`, `Warn`, `Info`, `Debug` | `Info` |

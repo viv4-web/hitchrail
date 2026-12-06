@@ -17,14 +17,15 @@ struct Config {
     std::string profile = limits::kDefaultProfile;  // active profile name, see Profile.h
     bool showPrompt = true;                  // the "Hitchrail stable" prompt
     bool autoStore = true;                   // store a former saddle horse when the player is more than 50 m away from it
-    bool ignoreStoryGate = false;            // Debug only: ignore the "stables are not open yet" gate (testing)
-    rotation::Detector storyGateDetector = rotation::Detector::Shadow;  // StoryGateDetector=shadow|on|off, see Rotation.h
+    bool debugMenu = false;                  // DebugMenu=1 in the ini (not in the Settings menu): shows the Debug items and the Ctrl+menu key
+    bool ignoreStoryGate = false;            // Debug only (needs DebugMenu=1): ignore the "stables are not open yet" gate (testing)
+    rotation::Detector storyGateDetector = rotation::Detector::On;  // StoryGateDetector=on|shadow|off, see Rotation.h; a missing key means on
     bool writeTestRecord = false;            // hidden debug flag, see docs/ARCHITECTURE.md
     bool plainMenu = false;                  // hidden: no game textures and no font tags, plain rectangles
     std::string fontTitle;                   // hidden, opt-in experiment (unverified): game font tag name; empty = plain default font, no markup
     std::string fontHeader;
     std::string fontBody;
-    log::Level logLevel = log::Level::Info;  // applies once the log is open
+    log::Level logLevel = log::Level::Info;  // applies once the log is open (Info unless the ini says otherwise)
     std::vector<std::string> warnings;       // bad values; the caller logs them once the log is open
 };
 

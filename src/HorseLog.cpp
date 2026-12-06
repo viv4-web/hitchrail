@@ -91,6 +91,14 @@ void logBlock(Ped h, int no, const char* why) {
     const Ped animalOwner = PED::_GET_ACTIVE_ANIMAL_OWNER(h);
     HR_INFO("horselog: %s _GET_PLAYER_OWNER_OF_MOUNT=%d (255 = no owner) _GET_ACTIVE_ANIMAL_OWNER=%d (player ped %d)", tag, owner, animalOwner, me);
 
+    // Owner and stolen flags (for the stolen-horse test at Valentine). The game has no "stolen" native that was found, so these are the
+    // candidates side by side: who owns it, whether the persistence system owns it, taming state, wild flag, whether it was lassoed or
+    // is controlled by a player, and whether it is the last horse the player rode. Compare an owned, a former and a stolen horse.
+    HR_INFO("horselog: %s OWNER/STOLEN FLAGS: ownerPlayer=%d (255 = none) animalOwnerIsPlayerPed=%d animalOwner=%d ownedByPlayer(GET_MOUNT_OWNED_BY_PLAYER)=%d "
+            "persistenceSystem=%d tamingState=%d wild=%d lassoed=%d controlledByPlayer=%d lastMountOfPlayer=%d",
+            tag, owner, animalOwner == me, animalOwner, h == owned, ENTITY::_IS_ENTITY_OWNED_BY_PERSISTENCE_SYSTEM(h), PED::_GET_HORSE_TAMING_STATE(h),
+            FLOCK::_GET_ANIMAL_IS_WILD(h), PED::IS_PED_LASSOED(h), PED::_IS_ANIMAL_CONTROLLED_BY_A_PLAYER(h), PED::_GET_LAST_MOUNT(me) == h);
+
     logComponents(h, tag);
     HR_INFO("horselog: ==== end %s ====", tag);
 }

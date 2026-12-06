@@ -123,9 +123,15 @@ Config loadConfig() {
     const std::string autoStore = readString(file, L"AutoStore", "1");
     if (autoStore == "0" || autoStore == "1") cfg.autoStore = autoStore == "1";
     else cfg.warnings.push_back("AutoStore '" + autoStore + "' is not 0 or 1; using 1");
-    cfg.ignoreStoryGate = readString(file, L"IgnoreStoryGate", "0") == "1";  // hidden: only used at log level Debug
-    const std::string det = readString(file, L"StoryGateDetector", "shadow");
-    if (!rotation::parseDetector(det, cfg.storyGateDetector)) cfg.warnings.push_back("StoryGateDetector '" + det + "' is not shadow, on or off; using shadow");
+    // DebugMenu is not in the default ini's active keys (it is there as DebugMenu=0). Only "1" turns it on.
+    cfg.debugMenu = readString(file, L"DebugMenu", "0") == "1";
+    cfg.ignoreStoryGate = readString(file, L"IgnoreStoryGate", "0") == "1";  // only honoured when debugMenu is on
+    // A missing key (an ini from before the detector existed) means on.
+    const std::string det = readString(file, L"StoryGateDetector", "on");
+    if (!rotation::parseDetector(det, cfg.storyGateDetector)) {
+        cfg.storyGateDetector = rotation::Detector::On;
+        cfg.warnings.push_back("StoryGateDetector '" + det + "' is not on, shadow or off; using on");
+    }
 
     // Hidden debug flag, not in the default INI: writes one dummy record each time the menu opens.
     cfg.writeTestRecord = readString(file, L"WriteTestRecord", "0") == "1";

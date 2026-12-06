@@ -5,6 +5,11 @@
 
 namespace hr::Context {
 
+// True while a Red Dead Online session is started or the player is in one. main.cpp keeps Hitchrail completely idle then.
+bool online();
+// One INFO line with the raw network natives (evidence for the online guard).
+void logOnlineProbe();
+
 enum class Reason {
     Ok,
     Online,        // a multiplayer session is running

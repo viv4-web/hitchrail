@@ -4,6 +4,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [1.0.0-rc1] - unreleased (release candidate, test build)
+
+From logs/rot8-test.log: the detector read Closed, Open, Open as expected on the three loads, identically at script start and 10 s later. The game-start save (24 Feb 1899) read 35740=2, which the rot8 rule called Unknown (locked): that would have locked a late-story player out.
+
+### Changed
+- **Story detector rule:** Open = global 249 is 1 and 35740 is 1 or more (a positive 32-bit counter); Closed = both 0; anything else is Unknown, treated as locked, with one WARN line per distinct pair of values.
+- **Detector on by default.** `StoryGateDetector=on|shadow|off`; an ini without the key counts as `on`. `off` now means the story gate never locks (it used to leave the gate locked). `shadow` still logs only and stays locked.
+- **Untested game version never locks:** if RDR2.exe is not 1.0.1491.50 nothing is read and the story gate is skipped, with one WARN ("untested game version, story gate skipped").
+- **Release defaults:** Debug items (Log nearby horses, Log story state, Dump script globals, Clear stored horses, Ignore story gate, Ctrl+menu key) show only with `DebugMenu=1` in the ini (default 0). `IgnoreStoryGate` works only then. Storing and taking out no longer need log level Debug (the old "test build needs Debug" gate is gone). Log level default stays Info; F7 is the only default key.
+- **Stored horses** show the breed and coat ("Morgan - Bay") from the model; a second horse with the same look reads "(2)". Old records get the label too. New records and the store/take-out notices use it as the name. Fallback: breed only, then the old breed-and-coat text for a breed not in the table.
+- "Log nearby horses" adds an `OWNER/STOLEN FLAGS` line per horse for the stolen-horse test at Valentine.
+- The log says when a script run ended before its 10 s check (the rot8 game-start load had no 10 s line: the player left that save before 10 s of script time).
+- **Online guard:** while a Red Dead Online session is started (`NETWORK_IS_SESSION_STARTED` or `NETWORK_IS_IN_SESSION`, the test the context has always used) Hitchrail does nothing: no prompts, no menu (F7 does nothing), no auto-store, and no stable-file read or write (the Story Mode start-up, including loading the stable file, waits until the session is gone). One INFO line "online session, Hitchrail idle" per stretch, and "online check: ..." at script start with the raw values (`NETWORK_IS_GAME_IN_PROGRESS` and `NETWORK_IS_SESSION_ACTIVE` are logged only, not used, until seen in Story Mode).
+- **Upgrading from a rot8 test build:** its `Hitchrail.ini` has `StoryGateDetector=shadow` written in, which the new default does not override (shadow stays locked). Set it to `on` or delete the key.
+- Known limits: the online natives are untested in Red Dead Online (only known to read 0 in Story Mode); a store or take-out caught mid-way when a session starts is not reset; the "(2)" suffix follows list order, so it can move when an earlier horse is removed; `StoryGateDetector=off` logs nothing; the detector counter cap is 0x7FFFFFFF.
+- Version 1.0.0-rc1; zip `Hitchrail-1.0.0-rc1.zip`.
+
 ## [0.1.0-rot8] - unreleased (story detector in shadow mode, test build)
 - New: a story detector that reads two script globals (249 and 35740, found by diffing six dumps from the rot7b build; 35253 is logged beside them for reference). Open only if both are exactly 1, Closed only if both are exactly 0, anything else (unreadable, another value, one of each) is Unknown, logged as "story gate: unexpected value (index N = 0x...)". It reads nothing unless RDR2.exe is exactly 1.0.1491.50, only touches page 0 of the globals, and checks the slot with VirtualQuery.
 - Shadow mode (default): the gate does NOT change. It stays locked unless the Debug "Ignore story gate" is on. The log gets "story gate shadow: 249=X 35740=Y -> Open/Closed/Unknown (gate actually: locked/ignored)" at script start, 10 s later, and each time the F7 menu opens.

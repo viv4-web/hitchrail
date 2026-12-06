@@ -18,7 +18,7 @@ A *virtual stable*: Hitchrail stores only *temporary* horses (the rotation flow 
 | `Menu` | Native-drawn menu (`MenuKey`), notice when Context refuses, stablehand prompts | M1 |
 | `Storage` + `StorageJson` | `Hitchrail\stable_<slug>.json` per profile, schema 2 (schema 1 files still load), atomic write + `.bak`; JSON layer is host-tested | M1 |
 | `Profile` | Manual profiles: one stable file per playthrough, chosen in Settings (no native identifies the save slot, see `docs/NATIVES.md`). `Profile.h` is pure and host-tested; `Storage` lists, creates and switches profiles | M1.2 |
-| `Rotation.h` | Pure rules: ownership test, tack list, tack-free fingerprint, "out" state machine, auto-store rules, Debug and story gates (host-tested) | rot1 |
+| `Rotation.h` | Pure rules: ownership test, tack list, tack-free fingerprint, "out" state machine, auto-store rules, story gate (host-tested) | rot1 |
 | `StableOps` | Store job (walk, fade, delete, rollback), "out" upkeep, auto-store, gates | rot1 |
 | `HorseSnapshot` | Read a horse into a record without saddle and tack; delete a horse | rot1 |
 | `HorseRestore` | Take out: spawn at the stablehand, restore the exact look (asset layers, preset search, compare log), owner + temp horse with retries | rot2 |
@@ -89,7 +89,8 @@ A *virtual stable*: Hitchrail stores only *temporary* horses (the rotation flow 
 - **Spawn spot:** `HorseRestore::findSpot`: rings around the player, navmesh safe coord, ground probe from the player's own ground height, interior check; fallback 2 m ahead. The gender is matched by creating the horse again (no native sets it).
 - **"out" records:** the record stays, `stats.state = "out"`, until the horse becomes the saddle horse (record dropped: the game owns it) or is gone for two checks in a row while not saddled (record back to "stored"). An "out" record with no horse in this session (a new session, another profile) goes back to "stored". Storing an "out" horse again reuses its record (no duplicate, no new record).
 - **Auto-store** (`Rotation.h` `autoStep`, Settings, default on): when the saddle horse changes from A to another horse, A becomes the candidate. When A passes the test: notice "<breed> is no longer yours. It will be stored at Hitchrail when you leave."; when the player is more than 50 m away and A still passes, it is stored (no walk). Only former saddle horses; never a stolen horse the player never saddled; never from memory. A candidate that never passes is forgotten after 15 s.
-- **Debug gate:** storing, taking out and auto-store work only at log level Debug until the flow is confirmed in the game. **Story gate:** `StoryGate` returns Unknown (no reliable detector, docs/NATIVES.md), so it is not enforced; "Ignore story gate" (Debug) exists for when it is.
+- **Online guard:** `main.cpp` keeps the script idle (nothing ticks, nothing is written) while `Context::online()` is true.
+- **Story gate:** `StoryGate` follows the detector (globals 249 and 35740, RDR2.exe 1.0.1491.50 only, `Rotation.h` `gateLocked`); another game version or `StoryGateDetector=off` never locks. **Debug items** (Log nearby horses, Log story state, Dump script globals, Clear stored horses, Ignore story gate, Ctrl+menu key) need `DebugMenu=1` in the ini. Since 1.0.0-rc1 storing and taking out no longer need log level Debug.
 - The menu has five screens (Main, Settings, Stored, Detail, Confirm); all are built by `MenuScene.h` and host-tested for overflow.
 - `HorseInfo.h`, `Rotation.h` and `data/PedModels.h` (generated, `tools/gen_ped_models.py`) are pure and tested on the host.
 

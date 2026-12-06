@@ -9,4 +9,7 @@ namespace hr::Menu {
 
 void tick();
 
+// Close the menu if it is open (the script is going idle, e.g. a Red Dead Online session started). Draws and writes nothing.
+void goIdle();
+
 }  // namespace hr::Menu
