@@ -19,7 +19,7 @@ Hitchrail needs nothing else: no .NET, no Visual C++ runtime, no MinGW DLLs.
 ## Install
 
 1. Install [Script Hook RDR2](http://www.dev-c.com/rdr2/scripthookrdr2/) next to `RDR2.exe` (see Requirements).
-2. Download `Hitchrail-<version>.zip` from the [Releases](../../releases) page.
+2. Download `Hitchrail-<version>.zip` from the [Releases](../../releases) page (or from [Nexus Mods](https://www.nexusmods.com/reddeadredemption2/mods/12124), a download mirror).
 3. Copy `Hitchrail.asi` into the game folder, next to `RDR2.exe`. `Hitchrail.ini` is optional: Hitchrail writes its own on first start. The zip carries it as `Hitchrail.ini.example` so an update never overwrites your settings; to edit the settings by hand, copy the example to `Hitchrail.ini` in the game folder (or just use the in-game Settings).
 4. Start the game in **Story Mode**. `Hitchrail.log` appears next to `RDR2.exe`. If it does not, Script Hook RDR2 is missing or does not match your game version, and Windows refused to load Hitchrail.
 
