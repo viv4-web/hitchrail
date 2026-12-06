@@ -101,21 +101,6 @@ void dress(Ped horse) {
     PED::_UPDATE_PED_VARIATION(horse, false, true, true, true, false);
 }
 
-// rc2: the horse's sex is a face feature (RedM horse scripts, UNCONFIRMED here): _SET_CHAR_EXPRESSION (0x5653AB26C82938CF, the face-feature
-// native) with feature 0xA28B, 0.0 = female, 1.0 = male, then a ped-variation update. rot3 showed that CREATE_PED alone gives a male every
-// time. The result is logged with IS_PED_MALE so the test shows whether this works. Returns IS_PED_MALE afterwards.
-constexpr int kFaceFeatureSex = 0xA28B;
-bool applyGender(Ped horse, const char* when) {
-    const bool want = g_rec.gender == 1;
-    const bool before = PED::IS_PED_MALE(horse) != 0;
-    PED::_SET_CHAR_EXPRESSION(horse, kFaceFeatureSex, want ? 1.0f : 0.0f);
-    PED::_UPDATE_PED_VARIATION(horse, false, true, true, true, false);
-    const bool after = PED::IS_PED_MALE(horse) != 0;
-    HR_INFO("take out: gender %s: stored %s, IS_PED_MALE before=%d, set face feature 0x%X=%.1f + update variation, IS_PED_MALE after=%d -> %s", when, want ? "male" : "female",
-            before ? 1 : 0, kFaceFeatureSex, want ? 1.0 : 0.0, after ? 1 : 0, after == want ? "same" : "DIFFERENT");
-    return after;
-}
-
 void logAssets(const char* what, const std::vector<appearance::Asset>& v) {
     HR_INFO("take out: %s: %d asset layer(s)", what, static_cast<int>(v.size()));
     for (const appearance::Asset& a : v) HR_INFO("take out:   %s   %s", what, appearance::encode(a).c_str());
@@ -246,16 +231,15 @@ std::string spawn() {
     HR_INFO("take out: spawn point (%.2f, %.2f, %.2f), %.1f m from the stablehand point (%.2f, %.2f), player (%.2f, %.2f, %.2f); found by %s", spot.x, spot.y, spot.z, toHand,
             cs.handX, cs.handY, pp.x, pp.y, pp.z, spot.how.c_str());
 
-    // One CREATE_PED, as in rot2. rot3 re-created the horse up to 8 times to match the stored gender; all 8 came out male (IS_PED_MALE=1
-    // for an Arabian White whose record says female), so re-creating does not help. rc2 sets the sex with a face feature instead
-    // (applyGender, unconfirmed) and logs whether it worked.
+    // One CREATE_PED, as in rot2. rot3 re-created the horse up to 8 times to match the stored gender; the rot3 log shows all 8 came out
+    // male (IS_PED_MALE=1 for an Arabian White whose record says female), so CREATE_PED cannot give a mare and the loop only left
+    // up to 7 created-and-deleted mission peds next to the player. The gender is logged at the end, nothing more.
     const Ped horse = PED::CREATE_PED(g_model, spot.x, spot.y, spot.z, heading, false, true, false, false);
     HR_DEBUG("take out: CREATE_PED(%s) -> %d", horse::hashString(g_model).c_str(), horse);
     if (horse == 0 || !ENTITY::DOES_ENTITY_EXIST(horse)) return "The game would not spawn the horse";
     ENTITY::SET_ENTITY_AS_MISSION_ENTITY(horse, true, true);
     ENTITY::SET_ENTITY_ALPHA(horse, 0, false);  // invisible while the look is put together
     PED::_SET_RANDOM_OUTFIT_VARIATION(horse, true);  // a ped made with CREATE_PED stays invisible until it has an outfit
-    applyGender(horse, "right after spawn");
 
     g_s = Settle{};
     g_s.horse = horse;
@@ -265,7 +249,6 @@ std::string spawn() {
     if (g_rec.stats.is_object() && g_rec.stats.contains("outfit") && g_rec.stats["outfit"].is_string()) horse::parseHash(g_rec.stats["outfit"].get<std::string>(), outfit);
     if (outfit != 0) PED::_EQUIP_META_PED_OUTFIT(horse, outfit);
     dress(horse);
-    if ((PED::IS_PED_MALE(horse) != 0) != (g_rec.gender == 1)) applyGender(horse, "after dressing (the outfit may have reset it)");
     HR_DEBUG("take out: dressed %d: outfit %s, %d component(s), %d stored asset layer(s)", horse, horse::hashString(outfit).c_str(),
              static_cast<int>(g_rec.components.size()), static_cast<int>(g_s.stored.size()));
 
@@ -322,7 +305,7 @@ void settleTick() {
     ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED(reinterpret_cast<Entity*>(&h));
     {
         const bool male = PED::IS_PED_MALE(g_s.horse) != 0;
-        HR_INFO("take out: gender at the end: IS_PED_MALE=%d, stored %s -> %s", male ? 1 : 0, g_rec.gender == 1 ? "male" : "female",
+        HR_INFO("take out: gender at the end: IS_PED_MALE=%d, stored %s -> %s (CREATE_PED cannot set it, not retried)", male ? 1 : 0, g_rec.gender == 1 ? "male" : "female",
                 male == (g_rec.gender == 1) ? "same" : "DIFFERENT");
     }
     if (!g_s.tempOk) HR_WARN("take out: the game never reported the horse as the temp horse (%d attempts); mounting it may cost honour, see the getters above", g_s.tempAttempts);
