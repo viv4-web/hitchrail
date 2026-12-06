@@ -78,7 +78,7 @@ void debugLine(const char* what, const rotation::Facts& f) {
              f.components, verdictName(rotation::check(f)));
 }
 
-std::string labelOf(Ped h) { return h != 0 && ENTITY::DOES_ENTITY_EXIST(h) ? horse::label(ENTITY::GET_ENTITY_MODEL(h)) : "Horse"; }
+std::string labelOf(Ped h) { return h != 0 && ENTITY::DOES_ENTITY_EXIST(h) ? horse::coatLabel(ENTITY::GET_ENTITY_MODEL(h)) : "Horse"; }
 
 enum class Phase { Idle, Walking, Fading };
 struct Job {
@@ -470,10 +470,6 @@ void autoTick() {
 bool gateAllows(std::string& message) {
     if (StoryGate::locked()) {
         message = rotation::storyLockedText();
-        return false;
-    }
-    if (!rotation::debugGateOpen(config().logLevel == log::Level::Debug)) {
-        message = rotation::debugGateMessage();
         return false;
     }
     return true;

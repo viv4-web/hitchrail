@@ -106,7 +106,7 @@ Result take(int horse) {
         return r;
     }
     rec.id = horse::makeId(stampNow(), static_cast<unsigned>(GetTickCount64() ^ (static_cast<unsigned>(std::rand()) << 8)));
-    rec.name = horse::label(model);
+    rec.name = horse::coatLabel(model);
     rec.model = horse::hashString(model);
     rec.gender = male ? 1 : 0;
     rec.storedAt = isoNow();

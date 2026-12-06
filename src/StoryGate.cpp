@@ -31,8 +31,8 @@ bool startsWithNoCase(const char* s, const char* prefix) {
 }  // namespace
 
 namespace {
-// rot8: two script globals found by diffing dumps (docs/NATIVES.md, "0.1.0-rot8"). Their indices belong to one game build: any other
-// RDR2.exe version leaves the detector Unknown without reading anything.
+// Two script globals found by diffing dumps (docs/NATIVES.md, "0.1.0-rot8"; rule changed in 1.0.0-rc1). Their indices belong to one game
+// build: on any other RDR2.exe version nothing is read and the story gate is skipped (never locks), see rotation::gateLocked.
 constexpr int kFlagA = 249;
 constexpr int kFlagB = 35740;
 constexpr int kFlagRef = 35253;  // logged beside them for reference, not used in the decision
@@ -68,7 +68,7 @@ rotation::FlagRead readFlag(int index) {
 Reading readNow() {
     Reading r;
     r.versionOk = exeVersion() == kTestedVersion;
-    if (!r.versionOk) return r;  // indices may have moved: do not read, Unknown
+    if (!r.versionOk) return r;  // indices may have moved: do not read
     r.a = readFlag(kFlagA);
     r.b = readFlag(kFlagB);
     r.ref = readFlag(kFlagRef);
@@ -96,37 +96,57 @@ std::string flagText(const rotation::FlagRead& f) {
 }  // namespace
 
 rotation::Story state() {
-    // Unknown counts as locked since rot5. Shadow (default) and Off leave the gate as it was; only StoryGateDetector=on lets the two
-    // globals decide, and then anything but exactly Open stays locked.
+    // What the gate sees: the detector's answer in On mode (Shadow and Off give Unknown).
     const rotation::Detector mode = config().storyGateDetector;
     if (mode != rotation::Detector::On) return rotation::Story::Unknown;
     return rotation::gateStory(mode, cached().story);
 }
 
-static bool ignoring();
+// The Debug-only override works only with DebugMenu=1 in the ini.
+static bool ignoring() { return config().debugMenu && config().ignoreStoryGate; }
+
+bool locked() {
+    const rotation::Detector mode = config().storyGateDetector;
+    if (mode == rotation::Detector::Off) return false;  // nothing is read, nothing locks
+    const Reading& r = cached();
+    return rotation::gateLocked(mode, r.versionOk, r.story, ignoring());
+}
+
+bool ignored() { return ignoring(); }
 
 void logShadow(const char* why) {
     const rotation::Detector mode = config().storyGateDetector;
     if (mode == rotation::Detector::Off) return;
     g_cacheAt = 0;  // a fresh reading for the log line
     const Reading& r = cached();
-    // Logged here only (script start, 10 s later, menu open), not on every cache refresh, so a stuck odd value cannot flood the log.
-    if (rotation::flagUnexpected(r.a)) HR_INFO("story gate: unexpected value (index %d = 0x%llx)", kFlagA, r.a.value);
-    if (rotation::flagUnexpected(r.b)) HR_INFO("story gate: unexpected value (index %d = 0x%llx)", kFlagB, r.b.value);
     const char* actually = ignoring() ? "ignored" : locked() ? "locked" : "open";
-    if (!r.versionOk)
-        HR_INFO("story gate %s: RDR2.exe %s is not the tested %s, not read -> Unknown (gate actually: %s) [%s]", rotation::detectorName(mode),
+    if (!r.versionOk) {
+        // One WARN per session (script restarts after a save load do not repeat it).
+        static bool warned = false;
+        if (!warned) {
+            warned = true;
+            HR_WARN("untested game version, story gate skipped (RDR2.exe %s, tested %s)", exeVersion().empty() ? "?" : exeVersion().c_str(), kTestedVersion);
+        }
+        HR_INFO("story gate %s: RDR2.exe %s is not the tested %s, not read, gate skipped (gate actually: %s) [%s]", rotation::detectorName(mode),
                 exeVersion().empty() ? "?" : exeVersion().c_str(), kTestedVersion, actually, why);
-    else
-        HR_INFO("story gate %s: %d=%s %d=%s -> %s (gate actually: %s) [%d=%s reference] [%s]", mode == rotation::Detector::On ? "on" : "shadow", kFlagA,
-                flagText(r.a).c_str(), kFlagB, flagText(r.b).c_str(), rotation::storyName(r.story), actually, kFlagRef, flagText(r.ref).c_str(), why);
+        return;
+    }
+    // Unknown reading (unreadable, 249 above 1, one of each...): one WARN per distinct pair of values, so a stuck value cannot flood the log.
+    if (r.story == rotation::Story::Unknown) {
+        static bool haveWarned = false;
+        static rotation::FlagRead wa, wb;
+        const bool same = haveWarned && wa.ok == r.a.ok && wa.value == r.a.value && wb.ok == r.b.ok && wb.value == r.b.value;
+        if (!same) {
+            haveWarned = true;
+            wa = r.a;
+            wb = r.b;
+            HR_WARN("story gate: unexpected reading %d=%s %d=%s -> unknown, treated as locked [%s]", kFlagA, flagText(r.a).c_str(), kFlagB,
+                    flagText(r.b).c_str(), why);
+        }
+    }
+    HR_INFO("story gate %s: %d=%s %d=%s -> %s (gate actually: %s) [%d=%s reference] [%s]", mode == rotation::Detector::On ? "on" : "shadow", kFlagA,
+            flagText(r.a).c_str(), kFlagB, flagText(r.b).c_str(), rotation::storyName(r.story), actually, kFlagRef, flagText(r.ref).c_str(), why);
 }
-
-static bool ignoring() { return config().logLevel == log::Level::Debug && config().ignoreStoryGate; }
-
-bool locked() { return rotation::storyLocked(state(), ignoring()); }
-
-bool ignored() { return ignoring(); }
 
 // Candidate values for the detector, one block in the log. Nothing here changes the game. No unlock or stat hash for the stables or
 // the Hosea mission was found in public sources (the stable mods change the shop catalogue file, not a script flag), so none is
@@ -189,6 +209,9 @@ void logCandidates(const char* why) {
 }
 
 void onScriptStart() {
+    // rot8 log: the first script start of a session had no "10 s after script start" line, because the player left that save (pause menu,
+    // load) before 10 s of script time had passed. If that is what happens, this line says so.
+    if (g_probeAt != 0) HR_INFO("story gate: the previous script run ended before its 10 s check (the 10 s line is missing on purpose)");
     g_logged = false;
     g_probeAt = 0;
     g_cacheAt = 0;

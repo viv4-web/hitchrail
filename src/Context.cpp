@@ -14,6 +14,17 @@
 
 namespace hr::Context {
 
+// True while a multiplayer (Red Dead Online) session is started or the player is in one. The same test the Context has used since M1 (never
+// true in Story Mode in any test so far). NETWORK_IS_GAME_IN_PROGRESS is only logged by logOnlineProbe, not used, until it is seen to be 0
+// in Story Mode.
+bool online() { return NETWORK::NETWORK_IS_SESSION_STARTED() || NETWORK::NETWORK_IS_IN_SESSION(); }
+
+void logOnlineProbe() {
+    HR_INFO("online check: NETWORK_IS_SESSION_STARTED=%d NETWORK_IS_IN_SESSION=%d (both used) NETWORK_IS_GAME_IN_PROGRESS=%d NETWORK_IS_SESSION_ACTIVE=%d (logged only)",
+            NETWORK::NETWORK_IS_SESSION_STARTED() ? 1 : 0, NETWORK::NETWORK_IS_IN_SESSION() ? 1 : 0, NETWORK::NETWORK_IS_GAME_IN_PROGRESS() ? 1 : 0,
+            NETWORK::NETWORK_IS_SESSION_ACTIVE() ? 1 : 0);
+}
+
 namespace {
 
 // The raw facts behind a State, kept so any single change can be logged.
@@ -142,7 +153,7 @@ State evaluate(float stableRadius) {
     State s;
     Flags f;
 
-    f.online = NETWORK::NETWORK_IS_SESSION_STARTED() || NETWORK::NETWORK_IS_IN_SESSION();
+    f.online = online();
 
     const Player player = PLAYER::PLAYER_ID();
     const Ped ped = PLAYER::PLAYER_PED_ID();

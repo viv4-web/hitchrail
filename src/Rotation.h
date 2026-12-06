@@ -224,16 +224,11 @@ inline bool removeRecreatedTemp(Match match, bool trackedOut, bool seenAsSaddleT
     return isCopy(match) && !trackedOut && !seenAsSaddleThisSession && !ridden && v == Verdict::Ok;
 }
 
-// ---- Debug gate and story gate ---------------------------------------------------------------------------
-// Storing and taking out only work at log level Debug until the rotation flow is confirmed in game.
-inline bool debugGateOpen(bool debugLevel) { return debugLevel; }
-inline const char* debugGateMessage() { return "This test build needs log level Debug for storing and taking out horses"; }
-
+// ---- Story gate ----------------------------------------------------------------------------------------
 // The game's stables open in Chapter 2 (the Hosea stable mission, "Exit Pursued by a Bruised Ego"). rot5: Hitchrail stays inactive
 // unless the game says Open. Unknown (no detector found yet, see docs/NATIVES.md) counts as locked; the Debug-only "Ignore story
 // gate" is the only way past it.
 enum class Story { Unknown, Closed, Open };
-inline bool storyLocked(Story s, bool ignore) { return s != Story::Open && !ignore; }
 
 // ---- Where and when a store may run ------------------------------------------------------------------------
 // Ch2 test (rot3 build): leaving camp, the story swapped the player's horse during a mission (GET_MISSION_FLAG true, debounced
@@ -268,22 +263,23 @@ inline bool inEdgeWindow(unsigned long long nowMs, unsigned long long lastEdgeMs
 inline bool playerTransfer(bool oldExists, float oldDistance, bool newExists, float newDistance) {
     return oldExists && newExists && oldDistance <= kTransferRange && newDistance <= kTransferRange;
 }
-// rot8: the story detector reads two script globals (indices 249 and 35740, found by diffing dumps; see docs/NATIVES.md). Pure rules:
-// Open only if both read exactly 1, Closed only if both read exactly 0, anything else (unreadable, another value, one of each) is Unknown.
-// Unknown counts as locked, so a wrong or moved index can only keep Hitchrail out of the way.
+// The story detector reads two script globals (indices 249 and 35740, found by diffing dumps; see docs/NATIVES.md). Pure rules (1.0.0-rc1,
+// from the rot8 test: 35740 is a progress counter that read 2 on a late save while 249 stayed 1):
+//   Open    249 == 1 and 35740 >= 1 (as a positive 32-bit counter)
+//   Closed  249 == 0 and 35740 == 0
+//   Unknown anything else (unreadable, 249 above 1, one of each). Unknown counts as locked, so a moved index keeps Hitchrail out of the way.
 struct FlagRead {
     bool ok = false;               // the slot could be read
     unsigned long long value = 0;
 };
-inline bool flagUnexpected(const FlagRead& f) { return f.ok && f.value > 1; }
 inline Story storyFromFlags(const FlagRead& a, const FlagRead& b) {
-    if (!a.ok || !b.ok || a.value > 1 || b.value > 1) return Story::Unknown;
-    if (a.value == 1 && b.value == 1) return Story::Open;
+    if (!a.ok || !b.ok) return Story::Unknown;
+    if (a.value == 1 && b.value >= 1 && b.value <= 0x7FFFFFFFull) return Story::Open;  // a counter: a negative int32 (high bit set) is not one
     if (a.value == 0 && b.value == 0) return Story::Closed;
     return Story::Unknown;
 }
-// StoryGateDetector in Hitchrail.ini: Shadow logs what the detector says and leaves the gate alone (default), On makes the gate follow it,
-// Off does not read the globals at all.
+// StoryGateDetector in Hitchrail.ini: On (default) makes the gate follow the detector; Shadow only logs what the detector says and keeps the
+// gate locked (test mode); Off does not read the globals and does not lock.
 enum class Detector { Shadow, On, Off };
 inline bool parseDetector(const std::string& text, Detector& out) {
     std::string s;
@@ -296,8 +292,27 @@ inline bool parseDetector(const std::string& text, Detector& out) {
     return true;
 }
 inline const char* detectorName(Detector d) { return d == Detector::On ? "on" : d == Detector::Off ? "off" : "shadow"; }
-// What the gate sees: the detector's answer only in On mode.
+
+// What the story gate sees: the detector's answer only in On mode.
 inline Story gateStory(Detector d, Story detected) { return d == Detector::On ? detected : Story::Unknown; }
+
+// Does the story gate lock Hitchrail? In order:
+//   1. The Debug-only "Ignore story gate" (only honoured when DebugMenu=1) never locks.
+//   2. An untested RDR2.exe version never locks: the global indices may have moved, and a player on another version must not be locked
+//      out for good. The story gate is skipped entirely (the caller logs one WARN).
+//   3. Off never locks.
+//   4. Shadow keeps the old rule (locked) so a test build changes nothing.
+//   5. On locks unless the detector says Open (Closed and Unknown both lock).
+inline bool gateLocked(Detector d, bool versionOk, Story detected, bool ignore) {
+    if (ignore) return false;
+    if (!versionOk) return false;
+    switch (d) {
+        case Detector::Off: return false;
+        case Detector::Shadow: return true;
+        case Detector::On: return detected != Story::Open;
+    }
+    return true;
+}
 
 inline const char* storyName(Story s) { return s == Story::Closed ? "closed" : s == Story::Open ? "open" : "unknown"; }
 inline const char* storyLockedText() { return "Stables aren't open yet"; }
