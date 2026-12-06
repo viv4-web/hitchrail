@@ -37,13 +37,13 @@ Hitchrail never edits your save file, but it deletes and spawns horses in the li
 
 ## How it works: rotation
 
-The game owns four horse slots and Hitchrail never changes them. Hitchrail stores only a **temporary** horse: the one you just took your saddle off. So:
+The game owns four horse slots and Hitchrail never changes them. Hitchrail stores only a **temporary** horse: the one you just took your saddle off, or a horse you rode that is not yours (a stolen one, say). So:
 
 1. Ride a horse you want to keep (a stolen one, say) and move your saddle onto it in the game. Your old horse is no longer yours; the game now treats it as a temporary horse.
-2. Walk into the stable and use **Store at Hitchrail**. The horse walks toward the stablehand, fades and is stored. Or just ride away: when you are more than 50 m from it, it is stored automatically (**Auto-store** in Settings, on by default).
+2. Walk into the stable and use **Store at Hitchrail**. The horse walks toward the stablehand, fades and is stored. Or just ride away: when you are more than 50 m from the horse that wore your saddle, it is stored automatically (**Auto-store** in Settings, on by default; skipped during missions, cutscenes and wanted levels).
 3. Later, **Stored horses > Take out** puts it beside the stablehand, unsaddled, walking toward you. Put your saddle on it in the game and it is yours again, in the game's own slots; Hitchrail then drops its record, so a horse is never both in the game and at Hitchrail.
 
-Rules: the horse you are saddled on and any other horse are refused ("Move your saddle to another horse first." / "Only the horse you just took your saddle off can be stored."). Saddle and tack are never stored, so a taken-out horse comes back bare.
+Rules: the horse you are saddled on and any other horse are refused ("Move your saddle to another horse first." / "Only your temporary horse can be stored."). Saddle and tack are never stored, so a taken-out horse comes back bare.
 
 ## Using it
 
@@ -92,6 +92,9 @@ The game gives mods no way to tell save slots apart, so you choose. Each profile
 - A horse taken out of Hitchrail may come back with a different gender (the game can't set it when re-creating the horse).
 - Long breed-and-coat names in Stored horses are cut with "..." (the description line at the bottom has the full name).
 - The story gate (Hitchrail waits until the game's stables open in Chapter 2) works only on RDR2.exe 1.0.1491.50; on any other game version it is skipped.
+- A stolen horse you only rode is not auto-stored (auto-store watches only the horse that wore your saddle); store it by hand.
+- A mission, cutscene or wanted level that interrupts an auto-store makes Hitchrail forget that horse; store it by hand. (A re-check after the mission is planned for 1.0.2.)
+- Stables other than Valentine and Emerald Ranch have not been tested in game.
 - Story Mode only.
 
 ## Report bugs

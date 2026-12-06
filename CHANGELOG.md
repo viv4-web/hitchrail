@@ -4,11 +4,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
-## [1.0.1] - unreleased
+## [1.0.1] - 2026-12-06
 
 - **Fix: Emerald Ranch.** The table held the wrong point (1393, 353, a RedM-only entry that is not a Story Mode stable), so Hitchrail said "Go to a stablehand (nearest: Emerald Ranch, 570 m)" standing next to the stable. It now holds the real stable, (1211.55, -190.84), 7.5 m from where the bug was logged.
 - **Stable detection at runtime:** a stablehand ped (known model `S_M_M_LiveryWorker_01`) within 250 m of a table stable point is used for the radius check, and the prompts use the nearer of the ped and the table point. A wrong table coordinate can no longer block a stable when the ped is found. Without a known ped the table point and `StableRadius` apply as before.
 - When the menu key is refused for "not near a stable", and in "Log nearby horses", `Hitchrail.log` lists every ped within 60 m with its model (Info level), to find the stablehand model of the other stables.
+- **Refusal text:** "Only the horse you just took your saddle off can be stored." is now "Only your temporary horse can be stored." (a stolen horse you only rode is the game's temporary horse too).
+- Checked in game (logs/v101-test.log): the stablehand ped was found at Valentine and Emerald Ranch, both `S_M_M_LiveryWorker_01`, and the menu opened at both.
+- Known limits (README): a never-saddled temp horse is not auto-stored; a mission, cutscene or wanted level drops the auto-store candidate for good (re-check planned for 1.0.2); Strawberry, Van Horn, Saint Denis, Blackwater and Tumbleweed are untested.
 - Known: only Valentine is verified in game; the other stables' positions and stablehand models are not.
 
 ## [1.0.0] - 2026-12-06

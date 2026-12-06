@@ -23,7 +23,7 @@ struct Target {
     std::string message;    // the refusal text when !ok
 };
 // The temp horse within 15 m if it passes the test; otherwise why not ("Move your saddle..." when the saddle horse is
-// the one nearby, "Only the horse you just took your saddle off can be stored." for anything else).
+// the one nearby, "Only your temporary horse can be stored." for anything else).
 Target findTarget();
 
 // Start storing `horse`. False with `message` if it is refused (nothing changed then).
