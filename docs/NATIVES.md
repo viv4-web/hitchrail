@@ -75,7 +75,7 @@ The menu key itself (`MenuKey`, default F7) is read with the Win32 `GetAsyncKeyS
 
 ## Stable positions (Context)
 
-`src/data/Stables.h` hard-codes seven positions, from the stable-hand NPC coordinates in [rexshack-redm/rsg-horses](https://github.com/rexshack-redm/rsg-horses) `shared/config.lua` at commit `9f4885a472592042b3b11bdb2372ec5efb3635d2` (a RedM resource; RedM uses the game's own world coordinates). Only numbers were taken, no code. Which towns have a Story Mode stable comes from [PowerPyx](https://www.powerpyx.com/) (Valentine, Strawberry, Emerald Ranch, Van Horn, Saint Denis, Blackwater, Tumbleweed).
+`src/data/Stables.h` hard-codes seven positions, from the stable-hand NPC coordinates in [rexshack-redm/rsg-horses](https://github.com/rexshack-redm/rsg-horses) `shared/config.lua` at commit `9f4885a472592042b3b11bdb2372ec5efb3635d2` (a RedM resource; RedM uses the game's own world coordinates). Only numbers were taken, no code. Which towns have a Story Mode stable comes from [PowerPyx, Red Dead Redemption 2 Stables Locations](https://www.powerpyx.com/red-dead-redemption-2-stables-locations/) (Valentine, Strawberry, Emerald Ranch, Van Horn, Saint Denis, Blackwater, Tumbleweed).
 
 | Stable | x | y | z | Verified in Story Mode |
 | --- | --- | --- | --- | --- |

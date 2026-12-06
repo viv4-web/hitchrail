@@ -158,8 +158,11 @@ void logNearbyPeds(const char* why) {
     alignas(8) std::int64_t buf[kMax + 1] = {};
     buf[0] = kMax;
     const int n = PED::GET_PED_NEARBY_PEDS(player, reinterpret_cast<Any*>(buf), -1, 0);
-    HR_INFO("peds (%s): GET_PED_NEARBY_PEDS returned %d, player at (%.2f, %.2f, %.2f); known stablehand models: %s", why, n, pos.x, pos.y, pos.z,
-            "S_M_M_LiveryWorker_01 0x8649EF17");
+    HR_INFO("peds (%s): GET_PED_NEARBY_PEDS returned %d, player at (%.2f, %.2f, %.2f)", why, n, pos.x, pos.y, pos.z);
+    for (unsigned m : data::kStablehandModels) {
+        const char* kn = horse::pedModelName(m);
+        HR_INFO("peds (%s): known stablehand model 0x%08X (%s)", why, m, kn ? kn : "unknown model");
+    }
     for (int i = 0; i < n && i < kMax; ++i) {
         const Ped p = static_cast<Ped>(buf[i + 1]);
         if (p == 0 || p == player || !ENTITY::DOES_ENTITY_EXIST(p)) continue;
@@ -223,6 +226,9 @@ State evaluate(float stableRadius) {
             s.stablehand = hand;
             s.handX = px; s.handY = py; s.handZ = pz;
             s.nearestStable = data::kStables[site].name;
+            const data::StableSite& st = data::kStables[site];  // the table side of deskDistance belongs to the stable the ped is at
+            hx = st.sx != 0.0f ? st.sx : st.x;
+            hy = st.sy != 0.0f ? st.sy : st.y;
             s.source = "stablehand";
             bx = px; by = py; bz = pz;
             best = stable::dist2d(pos.x, pos.y, px, py);
