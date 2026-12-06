@@ -4,6 +4,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [1.0.0-rc2] - unreleased (release candidate, test build)
+
+From logs/rc1-test.log (the rc1 in-game test passed: gate, rotation, reload, stolen-horse flags).
+
+### Changed
+- **Gender on take out:** no fix. An attempt to set the sex with a face feature was dropped; the README now says a taken-out horse may come back with a different gender. The take-out log line `gender at the end: ... same/DIFFERENT` stays.
+- **Stored horses list:** the date column is gone from the rows (the description line has the full label and "stored <date>" or "out now"). Every row uses one text scale, 0.36 (32 characters). The longest of the 94 coat labels ("American Standardbred - Silver Tail Buckskin", 44 characters) would need about 0.26 to fit, which is too small, so the 14 labels longer than 32 characters are cut with "..." and a "(2)" counter is kept.
+- **Store target:** unchanged and now pinned by a host test: when both the saddled horse and the temp horse are in range, the temp (former) horse is checked. A never-saddled horse that is not the temp horse is refused with "Only the horse you just took your saddle off can be stored."; a bonded never-saddled temp horse is still allowed.
+- README: Story Mode only, wait for an updated ScriptHookRDR2 after a Rockstar update, story gate skipped on untested versions.
+- Version 1.0.0-rc2; zip `Hitchrail-1.0.0-rc2.zip`.
+
 ## [1.0.0-rc1] - unreleased (release candidate, test build)
 
 From logs/rot8-test.log: the detector read Closed, Open, Open as expected on the three loads, identically at script start and 10 s later. The game-start save (24 Feb 1899) read 35740=2, which the rot8 rule called Unknown (locked): that would have locked a late-story player out.

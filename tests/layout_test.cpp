@@ -70,6 +70,18 @@ int main() {
     CHECK(estimateTextWidthPx(cut.c_str(), 0.45f) <= 200.0f + 0.01f);
     CHECK(fitText("abcdef", 1.0f, 2.0f).size() <= 1);
 
+    // Stored horses rows (rc2): fixed scale 0.36 in the 392 px row. The longest coat label is cut with "...", and a "(2)" counter survives.
+    const std::string longest = "American Standardbred - Silver Tail Buckskin";
+    const std::string cutRow = fitTextKeepTail(longest, 0.36f, 392.0f);
+    CHECK(cutRow.size() == 32 && cutRow.substr(cutRow.size() - 3) == "...");
+    CHECK(estimateTextWidthPx(cutRow.c_str(), 0.36f) <= 392.0f + 0.01f);
+    CHECK(fitTextKeepTail("Belgian - Mealy Chestnut", 0.36f, 392.0f) == "Belgian - Mealy Chestnut");        // 24 chars: fits uncut
+    CHECK(fitTextKeepTail("Arabian - White (2)", 0.36f, 392.0f) == "Arabian - White (2)");
+    const std::string cutTwo = fitTextKeepTail(longest + " (2)", 0.36f, 392.0f);
+    CHECK(cutTwo.size() <= 32 && cutTwo.substr(cutTwo.size() - 4) == " (2)" && cutTwo.find("...") != std::string::npos);
+    CHECK(estimateTextWidthPx(cutTwo.c_str(), 0.36f) <= 392.0f + 0.01f);
+    CHECK(fitTextKeepTail("no counter at all in this very long label text here", 0.36f, 392.0f) == fitText("no counter at all in this very long label text here", 0.36f, 392.0f));
+
     if (g_failed) {
         std::printf("%d check(s) failed\n", g_failed);
         return 1;

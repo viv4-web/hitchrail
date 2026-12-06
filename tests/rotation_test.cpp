@@ -188,6 +188,29 @@ static void storeNotice() {
     CHECK(!std::string(storeEndFailure(StoreEnd::HorseStays)).empty());
 }
 
+static void storeTarget() {
+    // Both near: the temp (former) horse is the target, not the saddled one.
+    CHECK(pickTarget(true, true) == TargetKind::Temp);
+    CHECK(pickTarget(true, false) == TargetKind::Temp);
+    CHECK(pickTarget(false, true) == TargetKind::Saddle);
+    CHECK(pickTarget(false, false) == TargetKind::None);
+    // A never-saddled horse that is not the temp horse (a stolen horse 2): not near as temp or saddle, so no target, and the refusal is
+    // the "former horse" text. Even handed to check() directly it is NotFormer.
+    CHECK(std::string(refusalText(Verdict::NotFormer)) == "Only the horse you just took your saddle off can be stored.");
+    Facts stolen;
+    stolen.handle = 3389186; stolen.saddle = 2678274; stolen.temp = 2681346; stolen.exists = true; stolen.alive = true; stolen.components = 9;
+    CHECK(check(stolen) == Verdict::NotFormer);
+    // A bonded, never-saddled horse that the game made the temp horse (stolen horse 1) is allowed, as before.
+    Facts bonded = stolen;
+    bonded.handle = 2681346;
+    CHECK(check(bonded) == Verdict::Ok);
+    // The saddled horse is refused with the saddle text.
+    Facts saddled = stolen;
+    saddled.handle = 2678274;
+    CHECK(check(saddled) == Verdict::Saddled);
+    CHECK(std::string(refusalText(Verdict::Saddled)) == "Move your saddle to another horse first.");
+}
+
 static void gates() {
     CHECK(std::string(storyLockedText()) == "Stables aren't open yet");
     // gateLocked(detector, versionOk, detected, ignore)
@@ -242,6 +265,7 @@ int main() {
     recreated();
     storeWindow();
     storeNotice();
+    storeTarget();
     gates();
     detector();
     if (g_failed) {
