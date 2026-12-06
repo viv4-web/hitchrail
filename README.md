@@ -2,7 +2,7 @@
 
 A virtual stable for **Red Dead Redemption 2 Story Mode**. The game keeps only four horses. Hitchrail keeps the rest: when you move your saddle to another horse, the horse you took it off can be stored at Hitchrail and taken out again later. You can keep up to 100 (default 50, see Settings). The game's own four-slot stable and your save file are never touched.
 
-> **Version 1.0.0.** Tested in game on RDR2 1.0.1491.50 with Script Hook RDR2 1.0.0.1. **Back up your save files before you try it** (see below). A picture-by-picture walkthrough is in the [tutorial](https://buildplanner.net/hitchrail/). See the [CHANGELOG](CHANGELOG.md) and the milestones in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+> **Version 1.0.1.** Tested in game on RDR2 1.0.1491.50 with Script Hook RDR2 1.0.0.1. **Back up your save files before you try it** (see below). A picture-by-picture walkthrough is in the [tutorial](https://buildplanner.net/hitchrail/). See the [CHANGELOG](CHANGELOG.md) and the milestones in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Compatibility
 

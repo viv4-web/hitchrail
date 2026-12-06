@@ -767,15 +767,15 @@ void step() {
         const bool deskOk = cs.atDesk && cfg.showPrompt && !StoryGate::locked();
         static bool prevDesk = false;
         static ULONGLONG lastZoneLog = 0;
-        if (cs.tableDistance >= 0.0f && cs.tableDistance <= 40.0f && GetTickCount64() - lastZoneLog >= 3000) {  // calibrates the zone from a log
+        if (cs.deskDistance >= 0.0f && cs.deskDistance <= 40.0f && GetTickCount64() - lastZoneLog >= 3000) {  // calibrates the zone from a log
             lastZoneLog = GetTickCount64();
-            HR_DEBUG("prompts: zone check: %.1f m from the stablehand point (prompts within %.0f m), context=%s, player (%.2f, %.2f, %.2f)", cs.tableDistance,
+            HR_DEBUG("prompts: zone check: %.1f m from the stablehand point (prompts within %.0f m), context=%s, player (%.2f, %.2f, %.2f)", cs.deskDistance,
                      Context::kDeskRange, Context::name(cs.reason), cs.x, cs.y, cs.z);
         }
         if (deskOk != prevDesk) {
             prevDesk = deskOk;
             HR_DEBUG("prompts: %s at %s, %.1f m from the stablehand point (prompts within %.0f m), player (%.2f, %.2f, %.2f)", deskOk ? "visible" : "hidden", cs.nearestStable,
-                     cs.tableDistance, Context::kDeskRange, cs.x, cs.y, cs.z);
+                     cs.deskDistance, Context::kDeskRange, cs.x, cs.y, cs.z);
         }
         static ULONGLONG lastEligible = 0;
         static bool storeEligible = false;
@@ -806,6 +806,7 @@ void step() {
             const Context::State s = Context::evaluate(cfg.stableRadius);
             HR_INFO("Menu key pressed: context=%s, nearest stable %s at %.0f m, player at (%.2f, %.2f, %.2f)", Context::name(s.reason), s.nearestStable,
                     s.nearestDistance, s.x, s.y, s.z);
+            if (s.reason == Context::Reason::NotNearStable) Context::logNearbyPeds("menu key refused");
             const bool noMenuAtAll = s.reason == Context::Reason::Online || s.reason == Context::Reason::Dead || s.reason == Context::Reason::Cutscene;
             if (!noMenuAtAll) {
                 // F7 opens the menu anywhere; the horse rows need a stable, on foot, no mission and the story gate open.

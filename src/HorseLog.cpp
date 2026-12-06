@@ -1,6 +1,7 @@
 #include "HorseLog.h"
 
 #include "Config.h"
+#include "Context.h"
 #include "HorseInfo.h"
 #include "Log.h"
 #include "natives/natives.h"
@@ -138,6 +139,7 @@ void logNearby(const char* why) {
     g_blockNo = 0;
     for (Ped h : horses) logBlock(h, ++g_blockNo, why);
     HR_INFO("horselog: ######## end %s ########", why);
+    Context::logNearbyPeds(why);
 }
 
 void tick() {

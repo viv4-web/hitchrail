@@ -26,10 +26,10 @@ struct State {
     const char* nearestStable = "";
     float nearestDistance = -1.0f;  // metres, -1 if unknown
     float x = 0, y = 0, z = 0;      // player position
-    const char* source = "table";   // what nearestDistance was measured to: "stablehand" (a ped found at runtime) or "table"
+    const char* source = "table";   // what nearestDistance was measured to: "stablehand" (a known-model ped found at runtime, within 250 m of a table stable point) or "table"
     float stableX = 0, stableY = 0, stableZ = 0;  // the point it was measured to
     int stablehand = 0;      // the stablehand ped handle when source is "stablehand", else 0
-    float tableDistance = -1.0f;      // horizontal distance to the nearest stable's stablehand point (the fixed point in the table), -1 if unknown
+    float deskDistance = -1.0f;       // horizontal distance the prompts use: the nearer of the stablehand ped (when found) and the table's stablehand point, -1 if unknown
     float handX = 0, handY = 0, handZ = 0;  // the stablehand's position: the ped if found, else the table's stablehand point
     bool atDesk = false;     // on foot, context Ok, and within kDeskRange of the stablehand point: the Hitchrail prompts show
 };
@@ -44,6 +44,9 @@ constexpr float kDeskRange = 10.0f;  // metres, horizontal
 // GetTickCount64 time of the last change of the raw mission flag (either way), 0 if it never changed this session. A mission
 // start or end is when the story swaps horses, so stores keep away from it (Rotation.h, kEdgeWindowMs).
 unsigned long long lastMissionEdgeMs();
+
+// Every ped within 60 m with its model, at Info level. why: what asked for it, e.g. "menu key refused".
+void logNearbyPeds(const char* why);
 
 // Re-evaluate now (at most once per frame is enough).
 State evaluate(float stableRadius);
