@@ -4,6 +4,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [1.1.0-exp1] - experiment, not released
+
+Debug-only (`DebugMenu=1`); nothing changes for normal use. Finds out how the game keeps a horse's name and sex and what a store/take-out cycle does to health, cores, dirt and attributes. Writes only to a horse Hitchrail took out and nobody has saddled (lock-on text, sex feature); never to script globals or stable data.
+
+- New Debug menu items: Probe horses (read only), Test: set lock-on name, Test: game keyboard, Test: set sex female / male.
+- Read-only `probe:` log lines at store, take-out (after spawn, settled, before/after Hitchrail's attribute write) and after saddling: sex, name readers, cores, health, dirt, attributes 0-9, 24 body morphs.
+- `tools/find_in_globals.py` searches a globals dump for a name (ASCII and UTF-16).
+- Host test `tests/probe_test.cpp` (added to CI).
+
 ## [1.0.1] - 2026-12-06
 
 - **Fix: Emerald Ranch.** The table held the wrong point (1393, 353, a RedM-only entry that is not a Story Mode stable), so Hitchrail said "Go to a stablehand (nearest: Emerald Ranch, 570 m)" standing next to the stable. It now holds the real stable, (1211.55, -190.84), 7.5 m from where the bug was logged.

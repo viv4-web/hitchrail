@@ -2,6 +2,7 @@
 
 #include "HorseInfo.h"
 #include "Log.h"
+#include "NameProbe.h"
 #include "Rotation.h"
 #include "natives/natives.h"
 
@@ -98,6 +99,8 @@ Result take(int horse) {
         attrs.push_back({rank, points});
         HR_DEBUG("snapshot: attribute %d rank=%d points=%d", a, rank, points);
     }
+
+    NameProbe::logState(saddle, "store, snapshot");  // exp1: read-only; the values the horse has when it goes into the stable
 
     // Name: no native reads a horse's player-given name, so the record carries the breed label.
     if (rec.components.empty() && rec.assets.empty() && outfit == 0) {

@@ -42,6 +42,10 @@ bool takeNotice(std::string& text);
 void markOut(const std::string& recordId, int handle);
 bool isOut(const std::string& recordId);
 
+// exp1 probe: the handle of a horse Hitchrail took out that nobody has saddled yet (still an "out" record), or 0. The only horse the
+// probes may change.
+int testHorse();
+
 // True when the temp horse is a former saddle horse that has not been stored yet (Take out would replace it as the temp horse).
 bool formerHorsePending();
 

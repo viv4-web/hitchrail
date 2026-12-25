@@ -5,6 +5,7 @@
 #include "HorseInfo.h"
 #include "HorseLog.h"
 #include "HorseRestore.h"
+#include "NameProbe.h"
 #include "Layout.h"
 #include "MenuScene.h"
 #include "TextMarkup.h"
@@ -42,8 +43,8 @@ constexpr Hash kLeft = 0xA65EBAB4;    // INPUT_FRONTEND_LEFT    Arrow Left  / D-
 constexpr Hash kRight = 0xDEB34313;   // INPUT_FRONTEND_RIGHT   Arrow Right / D-pad right
 constexpr Hash kPauseAlt = 0x4A903C11;  // INPUT_FRONTEND_PAUSE_ALTERNATE  Esc
 
-enum Item { StoreHorse, StoredHorses, Locked, Settings, LogHorses, LogStory, DumpGlobals, ClearHorses, Close };
-constexpr int ItemCount = 9;
+enum Item { StoreHorse, StoredHorses, Locked, Settings, LogHorses, LogStory, DumpGlobals, ProbeHorses, TestLockOn, TestKeyboard, TestFemale, TestMale, ClearHorses, Close };
+constexpr int ItemCount = 14;
 
 // F7 opens this menu anywhere (rot5). The menu is "settings only" when the stable flow is not available (not at a stable, mounted,
 // mission, story gate closed): then only Settings, the Debug tools and Close are shown, and the Locked row says why.
@@ -61,6 +62,11 @@ bool itemVisible(int item) {
         case LogHorses:
         case LogStory:
         case DumpGlobals:
+        case ProbeHorses:
+        case TestLockOn:
+        case TestKeyboard:
+        case TestFemale:
+        case TestMale:
         case ClearHorses: return config().debugMenu;
         default: return true;
     }
@@ -287,6 +293,11 @@ std::string itemLabel(int item) {
         case LogHorses: return "Log nearby horses";
         case LogStory: return "Log story state";
         case DumpGlobals: return "Dump script globals";
+        case ProbeHorses: return "Probe horses (read only)";
+        case TestLockOn: return "Test: set lock-on name";
+        case TestKeyboard: return "Test: game keyboard";
+        case TestFemale: return "Test: set sex female";
+        case TestMale: return "Test: set sex male";
         case ClearHorses: return "Clear stored horses";
         case Close: return "Close";
     }
@@ -363,6 +374,25 @@ void activate(int item) {
             else if (GlobalsDump::active()) notice("A dump is already running");
             break;
         }
+        case ProbeHorses:
+            NameProbe::probeNearby();
+            notice("Horses probed, see Hitchrail.log (lines start probe:)");
+            break;
+        case TestLockOn:
+            notice(NameProbe::setLockOnName());
+            break;
+        case TestFemale:
+            notice(NameProbe::testGender(false));
+            break;
+        case TestMale:
+            notice(NameProbe::testGender(true));
+            break;
+        case TestKeyboard: {
+            const std::string msg = NameProbe::startKeyboard();
+            if (NameProbe::keyboardActive()) closeMenu("keyboard test");  // the game keyboard takes over; the menu would fight it for the keys
+            notice(msg);
+            break;
+        }
         case ClearHorses:
             if (Storage::count() == 0) notice("Nothing to clear");
             else openConfirm(ConfirmKind::Clear);
@@ -382,6 +412,11 @@ const char* itemDescription(int item) {
         case LogHorses: return "Debug: write every horse getter within 15 m to Hitchrail.log.";
         case LogStory: return "Debug: write the story-progress candidate values to Hitchrail.log.";
         case DumpGlobals: return "Debug: write every non-zero script global to Hitchrail\\globals_*.txt (diff two saves).";
+        case ProbeHorses: return "exp1: log sex, names, cores, health, dirt, attributes, morphs of horses within 15 m.";
+        case TestLockOn: return "exp1: set the lock-on text of your taken-out, unsaddled horse; aim at it to read it.";
+        case TestKeyboard: return "exp1: open the game's on-screen keyboard and log what it returns.";
+        case TestFemale: return "exp1: set the sex feature to female on your taken-out, unsaddled horse.";
+        case TestMale: return "exp1: set the sex feature to male on your taken-out, unsaddled horse.";
         case ClearHorses: return "Debug: delete every stored horse of this profile.";
         case Close: return "Close this menu.";
     }
@@ -674,7 +709,14 @@ void step() {
     const bool ctrl = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
     const bool edge = keyNow && !g_prevKey;
     g_prevKey = keyNow;
-    const bool pressed = edge && !ctrl;
+    // exp1: the game's keyboard has the keys while it is open (typing "F7" or pressing Esc must not reach the menu).
+    NameProbe::tick();
+    {
+        std::string probeNotice;
+        while (NameProbe::takeNotice(probeNotice)) notice(probeNotice);
+    }
+    const bool keyboardOpen = NameProbe::keyboardActive();
+    const bool pressed = edge && !ctrl && !keyboardOpen;
     // Ctrl + menu key (DebugMenu=1): write the horse blocks to the log from anywhere, mounted or not, near a stable or not.
     if (edge && ctrl && cfg.debugMenu) {
         HorseLog::logNearby("Ctrl+menu key");
@@ -785,7 +827,8 @@ void step() {
             storeEligible = StableOps::gateAllows(why) && !StableOps::busy() && StableOps::findTarget().ok;
         }
         if (!deskOk) storeEligible = false;
-        const UiPrompt::Pressed pr = UiPrompt::tick(deskOk && storeEligible, deskOk);
+        // While the game keyboard is open the prompts are hidden: typing R or F must not press "Stored horses" or "Store at Hitchrail".
+        const UiPrompt::Pressed pr = keyboardOpen ? UiPrompt::tick(false, false) : UiPrompt::tick(deskOk && storeEligible, deskOk);
         if (pr.store) {
             HR_INFO("Store prompt pressed");
             storeAtHitchrail();

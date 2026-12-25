@@ -4,6 +4,7 @@
 #include "Context.h"
 #include "HorseInfo.h"
 #include "HorseSnapshot.h"
+#include "NameProbe.h"
 #include "Log.h"
 #include "Rotation.h"
 #include "Storage.h"
@@ -123,7 +124,9 @@ void outUpkeep() {
                 // instead of $120): put the stored attributes back, and log them before and after.
                 const nlohmann::json stats = rec->stats;
                 const int owned = it->second.handle;
+                NameProbe::logState(owned, "after saddling, values the game gave it (before Hitchrail writes)");
                 HorseSnapshot::applyAttributes(owned, stats, "after saddling");
+                NameProbe::logState(owned, "after saddling, after Hitchrail attribute write");
                 g_reapply = {owned, stats, GetTickCount64() + 2500};  // the game may overwrite them while it registers the horse
                 if (Storage::remove(id)) {
                     HR_INFO("Out: '%s' (%s) became your saddle horse (handle %d); the game owns it now, record dropped", name.c_str(), id.c_str(), it->second.handle);
@@ -598,7 +601,10 @@ void tick() {
     autoTick();
     recreatedTick();
     if (g_reapply.horse != 0 && GetTickCount64() >= g_reapply.at) {
-        if (ENTITY::DOES_ENTITY_EXIST(g_reapply.horse)) HorseSnapshot::applyAttributes(g_reapply.horse, g_reapply.stats, "2 s after saddling");
+        if (ENTITY::DOES_ENTITY_EXIST(g_reapply.horse)) {
+            HorseSnapshot::applyAttributes(g_reapply.horse, g_reapply.stats, "2 s after saddling");
+            NameProbe::logState(g_reapply.horse, "2 s after saddling, after Hitchrail attribute write");
+        }
         g_reapply = Reapply{};
     }
 }
@@ -639,6 +645,14 @@ bool formerHorsePending() {
     for (const auto& [id, tr] : g_out)
         if (tr.handle == temp) return false;  // a horse taken out earlier, not a former saddle horse
     return true;
+}
+
+int testHorse() {
+    for (const auto& kv : g_out) {
+        const int h = kv.second.handle;
+        if (h != 0 && ENTITY::DOES_ENTITY_EXIST(h)) return h;
+    }
+    return 0;
 }
 
 bool isOut(const std::string& recordId) {

@@ -267,3 +267,33 @@ rot7's "Dump script globals" closed the game. Script Hook's `getGlobalPtr(i)` is
 ## 1.0.0-rc1: detector rule from the rot8 test (UNTESTED in game)
 
 rot8 test log (2026-12-06): "Americans at Rest" read 249=0 35740=0 (Closed), "Exit Pursued" 1/1 and a 7 Feb 1899 save 1/1 (Open), identical at script start and +10 s, so no delay is needed. The game-start save (24 Feb 1899) read 249=1 35740=2: 35740 is a progress counter, not a flag. Rule now: Open = 249 == 1 and 35740 >= 1; Closed = both 0; anything else Unknown (locked, one WARN with both values). Any other RDR2.exe version: not read, story gate skipped, one WARN. Owner and stolen candidates for the stolen-horse test: the `OWNER/STOLEN FLAGS` line of "Log nearby horses" (no dedicated "stolen" native was found; these are `_GET_PLAYER_OWNER_OF_MOUNT`, `_GET_ACTIVE_ANIMAL_OWNER`, `_IS_ENTITY_OWNED_BY_PERSISTENCE_SYSTEM`, `_GET_HORSE_TAMING_STATE`, `_GET_ANIMAL_IS_WILD`, `IS_PED_LASSOED`, `_IS_ANIMAL_CONTROLLED_BY_A_PLAYER`, `_GET_LAST_MOUNT`).
+
+
+## 1.1.0-exp1: name and sex probes (all UNTESTED in game)
+
+Debug-only experiment (`DebugMenu=1`). It writes nothing into the game except the lock-on text and the sex feature of a horse Hitchrail took out and nobody has saddled (the "test horse"); everything else is read-only. Sources: the RDR3 native DB (`_SET_CHAR_EXPRESSION` comment: "This native also allows you to change a horse's gender", feature list `0xA28B - horse gender (0.0 = female, 1.0 = male)`; the DB has no native that reads or sets a horse's saved name). `tools/find_in_globals.py` searches a globals dump for a name.
+
+| Native | Hash | Used for | Tested result |
+| --- | --- | --- | --- |
+| `PED::_SET_CHAR_EXPRESSION` | `0x5653AB26C82938CF` | Test horse only: sex face feature 0xA28B (0.0 female, 1.0 male). Needs _UPDATE_PED_VARIATION after. | untested |
+| `PED::_GET_CHAR_EXPRESSION` | `0xFD1BA1EEF7985BB8` | Read the sex feature and 24 horse body morphs (read only, every probe). | untested |
+| `PED::_UPDATE_PED_VARIATION` | `0xCC8CA3E88256E58F` | After the sex feature is set (same arguments as dress()). | untested |
+| `PED::_SET_PED_PROMPT_NAME` | `0x4A48B6E03BABB4AC` | Test horse only: lock-on text. Called _SET_INFO_NAME_FROM_STRING in newer DB commits. Plain string. | untested |
+| `PED::_SET_PED_PROMPT_NAME_2` | `0x19B14E04B009E28B` | Test horse only: the same with a VAR_STRING (newer DB name _SET_INFO_NAME_FROM_STRING_2). | untested |
+| `PLAYER::GET_TARGET_CHARACTER_NAME_SCRIPT_OVERRIDE_RAW_STRING` | `0x755E08680F21EF30` | Read: does it return what the lock-on text was set to? (the string pointer is checked with VirtualQuery before it is read) | untested |
+| `PLAYER::GET_TARGET_CHARACTER_NAME_SCRIPT_OVERRIDE_HASH` | `0x0335106F3ACABBED` | Read: name override as a label hash. | untested |
+| `PLAYER::GET_TARGET_CHARACTER_NAME_FOR_LOCAL_PLAYER` | `0x36E3D8B5A6552FE8` | Read: the name hash the game shows the local player for this ped. | untested |
+| `MISC::DISPLAY_ONSCREEN_KEYBOARD` | `0x044131118D8DB3CD` | Keyboard test: textType 0, title, max length 65. | untested |
+| `MISC::UPDATE_ONSCREEN_KEYBOARD` | `0x37DF360F235A3893` | Keyboard test: 0 editing, 1 finished, 2 cancelled, 3 not active. | untested |
+| `MISC::GET_ONSCREEN_KEYBOARD_RESULT` | `0xAFB4CF58A4A292B1` | Keyboard test: valid only on the tick UPDATE returned 1. | untested |
+| `MISC::CANCEL_ONSCREEN_KEYBOARD` | `0x58A39BE597CE99CD` | Keyboard test: on timeout and on script restart. | untested |
+| `ATTRIBUTE::_GET_ATTRIBUTE_CORE_VALUE` | `0x36731AC041289BB1` | Read cores 0..2 (0..100). | untested |
+| `ATTRIBUTE::_IS_ATTRIBUTE_CORE_OVERPOWERED` | `0x200373A8DF081F22` | Read cores 0..2. | untested |
+| `ATTRIBUTE::GET_ATTRIBUTE_BONUS_RANK` | `0x0EFA71F4B4330E04` | Read; the argument is a core index (RDR3 DB name coreIndex). | untested |
+| `ATTRIBUTE::GET_ATTRIBUTE_BASE_RANK` | `0x147149F2E909323C` | Read, attributes 0..9 (the attribute 5/6 rank question). | untested |
+| `ATTRIBUTE::GET_MAX_ATTRIBUTE_RANK` | `0x704674A0535A471D` | Read, attributes 0..9. | untested |
+| `ATTRIBUTE::GET_MAX_ATTRIBUTE_POINTS` | `0x223BF310F854871C` | Read, attributes 0..9. | untested |
+| `ENTITY::GET_ENTITY_HEALTH` | `0x82368787EA73C0F7` | Read. | untested |
+| `ENTITY::GET_ENTITY_MAX_HEALTH` | `0x15D757606D170C3C` | Read. | untested |
+| `PED::_GET_PED_DIRT_LEVEL` | `0x0105FEE8F9091255` | Read both layers (0.0..1.0; the RDR3 DB comment says scripts pass true). | untested |
+| `PED::_GET_PED_DAMAGE_CLEANLINESS` | `0x88EFFED5FE8B0B4A` | Read (0 poor, 1 good, 2 perfect). | untested |

@@ -1,0 +1,286 @@
+#include "NameProbe.h"
+
+#include "HorseInfo.h"
+#include "HorseLog.h"
+#include "Log.h"
+#include "ProbeText.h"
+#include "ScriptHook.h"
+#include "StableOps.h"
+#include "natives/natives.h"
+
+#include <windows.h>
+
+#include <cstdint>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace hr::NameProbe {
+
+namespace {
+
+constexpr int kAttributes = 10;       // indices 0..9, as HorseSnapshot reads them
+constexpr int kCores = 3;             // health, stamina, deadeye (RDR3 DB: eAttributeCore)
+constexpr int kKeyboardMaxLen = 64;   // characters the test keyboard allows; the game gets +1, as ScriptHookRDR2DotNet's GetUserInput does
+constexpr ULONGLONG kKeyboardCapMs = 180000;
+
+// ---- helpers ----------------------------------------------------------------------------------------------------
+
+// Text for the game must outlive the call: a small ring, as in Menu.cpp.
+const char* keep(const std::string& s) {
+    static std::string ring[16];
+    static unsigned next = 0;
+    ring[next % 16] = s;
+    return ring[next++ % 16].c_str();
+}
+
+// MISC::VAR_STRING(10, "LITERAL_STRING", text), called by hand as in Menu.cpp.
+const char* varString(const std::string& text) {
+    sh::nativeInit(0xFA925AC00EB830B9ull);
+    sh::nativePush64(sh::arg<int>(10));
+    sh::nativePush64(sh::arg<const char*>("LITERAL_STRING"));
+    sh::nativePush64(sh::arg<const char*>(keep(text)));
+    return sh::ret<const char*>(sh::nativeCall());
+}
+
+// Reads a C string a native handed back without trusting the pointer: every page is checked with VirtualQuery first, and the text is
+// cut at maxLen. A bad pointer gives a message instead of a crash.
+std::string safeCString(const char* p, size_t maxLen) {
+    if (!p) return "(null)";
+    std::string out;
+    const char* q = p;
+    while (out.size() < maxLen) {
+        MEMORY_BASIC_INFORMATION mbi;
+        if (VirtualQuery(q, &mbi, sizeof mbi) != sizeof mbi || mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) != 0 || mbi.Protect == 0)
+            return out.empty() ? std::string("(unreadable pointer)") : out + "...(unreadable)";
+        const char* end = static_cast<const char*>(mbi.BaseAddress) + mbi.RegionSize;
+        while (q < end && out.size() < maxLen) {
+            if (*q == '\0') return out;
+            out += *q++;
+        }
+    }
+    return out + "...(cut)";
+}
+
+bool exists(int horse) { return horse != 0 && ENTITY::DOES_ENTITY_EXIST(horse); }
+
+std::string nameReaders(int horse) {
+    const std::string raw = safeCString(PLAYER::GET_TARGET_CHARACTER_NAME_SCRIPT_OVERRIDE_RAW_STRING(horse), 128);
+    char b[160];
+    std::snprintf(b, sizeof b, "overrideRawString=%s overrideHash=%s forLocalPlayerHash=%s", probe::quoted(raw).c_str(),
+                  horse::hashString(PLAYER::GET_TARGET_CHARACTER_NAME_SCRIPT_OVERRIDE_HASH(horse)).c_str(),
+                  horse::hashString(PLAYER::GET_TARGET_CHARACTER_NAME_FOR_LOCAL_PLAYER(horse)).c_str());
+    return b;
+}
+
+// ---- delayed read-backs ---------------------------------------------------------------------------------------------
+struct Later {
+    ULONGLONG at;
+    int horse;
+    std::string tag;
+    bool full;  // logState, or only the sex and name readers
+};
+std::vector<Later> g_later;
+
+void later(int horse, const std::string& tag, ULONGLONG afterMs, bool full) { g_later.push_back({GetTickCount64() + afterMs, horse, tag, full}); }
+
+void logSexAndName(int horse, const std::string& tag) {
+    if (!exists(horse)) {
+        HR_INFO("probe: [%s] horse %d no longer exists", tag.c_str(), horse);
+        return;
+    }
+    HR_INFO("probe: [%s] horse %d: IS_PED_MALE=%d sexFeature(0x%X)=%.3f | %s", tag.c_str(), horse, PED::IS_PED_MALE(horse), probe::kSexFeature,
+            PED::_GET_CHAR_EXPRESSION(horse, probe::kSexFeature), nameReaders(horse).c_str());
+}
+
+// ---- the keyboard ---------------------------------------------------------------------------------------------------
+struct Keyboard {
+    bool active = false;
+    ULONGLONG start = 0;
+    int last = -1;
+    bool sawEditing = false;
+};
+Keyboard g_kb;
+std::vector<std::string> g_notices;
+
+void kbDone(const char* why) {
+    HR_INFO("probe: keyboard done (%s) after %llu ms", why, static_cast<unsigned long long>(GetTickCount64() - g_kb.start));
+    g_kb = Keyboard{};
+}
+
+void keyboardTick() {
+    if (!g_kb.active) return;
+    const ULONGLONG ms = GetTickCount64() - g_kb.start;
+    const int st = MISC::UPDATE_ONSCREEN_KEYBOARD();
+    if (st != g_kb.last) {
+        HR_INFO("probe: keyboard status %d (%s) after %llu ms", st, probe::keyboardStatusName(st), static_cast<unsigned long long>(ms));
+        g_kb.last = st;
+    }
+    if (st == 0) g_kb.sawEditing = true;
+    if (st == 1) {
+        // GET_ONSCREEN_KEYBOARD_RESULT is valid only on the tick UPDATE_ONSCREEN_KEYBOARD returned 1 (RDR3 DB comment), so read it right here.
+        const std::string text = safeCString(MISC::GET_ONSCREEN_KEYBOARD_RESULT(), 512);
+        HR_INFO("probe: keyboard result %s: %d bytes, %d characters (UTF-8 code points), bytes %s", probe::quoted(text).c_str(), static_cast<int>(text.size()),
+                probe::codePoints(text), probe::hexBytes(text).c_str());
+        g_notices.push_back("Keyboard returned " + std::to_string(probe::codePoints(text)) + " characters, see Hitchrail.log");
+        kbDone("finished");
+    } else if (st == 2) {
+        g_notices.push_back("Keyboard cancelled");
+        kbDone("cancelled");
+    } else if (st == 3 && (g_kb.sawEditing || ms > 1500)) {
+        g_notices.push_back(g_kb.sawEditing ? "Keyboard closed" : "The keyboard never opened, see Hitchrail.log");
+        kbDone(g_kb.sawEditing ? "went inactive after editing" : "never became active");
+    } else if (ms > kKeyboardCapMs) {
+        MISC::CANCEL_ONSCREEN_KEYBOARD();
+        g_notices.push_back("Keyboard timed out");
+        kbDone("timed out, cancelled");
+    }
+}
+
+// The test horse: a horse Hitchrail took out that nobody has saddled. Never the player's own horse.
+int testHorse(std::string& why) {
+    const int h = StableOps::testHorse();
+    if (!exists(h)) {
+        why = "No test horse: take a stored horse out first and do not saddle it";
+        return 0;
+    }
+    const Player player = PLAYER::PLAYER_ID();
+    if (h == PLAYER::_GET_SADDLE_HORSE_FOR_PLAYER(player) || h == PLAYER::GET_MOUNT_OWNED_BY_PLAYER(player)) {
+        why = "That horse is already yours; the probe changes only an unsaddled test horse";
+        return 0;
+    }
+    return h;
+}
+
+}  // namespace
+
+void logState(int horse, const char* when) {
+    const std::string w = when ? when : "";
+    if (!exists(horse)) {
+        HR_INFO("probe: [%s] horse %d does not exist", w.c_str(), horse);
+        return;
+    }
+    const Hash model = ENTITY::GET_ENTITY_MODEL(horse);
+    HR_INFO("probe: [%s] ==== horse %d %s ====", w.c_str(), horse, horse::label(model).c_str());
+    logSexAndName(horse, w);
+
+    // Cores (0..100) and entity health. A new horse made by CREATE_PED may start full: compare the store line with the take-out lines.
+    char cores[160];
+    int n = 0;
+    for (int c = 0; c < kCores; ++c)
+        n += std::snprintf(cores + n, sizeof cores - n, "core%d=%d(overpowered=%d,bonusRank=%d) ", c, ATTRIBUTE::_GET_ATTRIBUTE_CORE_VALUE(horse, c),
+                           ATTRIBUTE::_IS_ATTRIBUTE_CORE_OVERPOWERED(horse, c), ATTRIBUTE::GET_ATTRIBUTE_BONUS_RANK(horse, c));
+    HR_INFO("probe: [%s] cores: %s| entityHealth=%d max=%d | dirt: layer0=%.3f layer1=%.3f damageCleanliness=%d", w.c_str(), cores, ENTITY::GET_ENTITY_HEALTH(horse),
+            ENTITY::GET_ENTITY_MAX_HEALTH(horse, false), PED::_GET_PED_DIRT_LEVEL(horse, false), PED::_GET_PED_DIRT_LEVEL(horse, true),
+            PED::_GET_PED_DAMAGE_CLEANLINESS(horse));
+
+    // Attributes in two lines of five: points, rank, base rank, max rank, max points.
+    for (int half = 0; half < 2; ++half) {
+        char line[400];
+        int len = 0;
+        for (int a = half * 5; a < half * 5 + 5 && a < kAttributes; ++a)
+            len += std::snprintf(line + len, sizeof line - len, "[%d] pts=%d rank=%d base=%d maxRank=%d maxPts=%d  ", a, ATTRIBUTE::GET_ATTRIBUTE_POINTS(horse, a),
+                                 ATTRIBUTE::GET_ATTRIBUTE_RANK(horse, a), ATTRIBUTE::GET_ATTRIBUTE_BASE_RANK(horse, a), ATTRIBUTE::GET_MAX_ATTRIBUTE_RANK(horse, a),
+                                 ATTRIBUTE::GET_MAX_ATTRIBUTE_POINTS(horse, a));
+        HR_INFO("probe: [%s] attributes: %s", w.c_str(), line);
+    }
+
+    // Body morphs, read only.
+    char morphs[900];
+    int m = 0;
+    for (int i = 0; i < probe::kHorseMorphCount; ++i)
+        m += std::snprintf(morphs + m, sizeof morphs - m, "%s=%.2f ", probe::kHorseMorphs[i].label, PED::_GET_CHAR_EXPRESSION(horse, probe::kHorseMorphs[i].id));
+    HR_INFO("probe: [%s] morphs: %s", w.c_str(), morphs);
+}
+
+void probeNearby() {
+    const std::vector<int> horses = HorseLog::nearbyHorses();
+    HR_INFO("probe: ######## Probe horses: %d horse(s) ########", static_cast<int>(horses.size()));
+    const Player player = PLAYER::PLAYER_ID();
+    const int saddle = PLAYER::_GET_SADDLE_HORSE_FOR_PLAYER(player), temp = PLAYER::_GET_TEMP_PLAYER_HORSE(player), out = StableOps::testHorse();
+    for (int h : horses) {
+        std::string tag = "probe";
+        if (h == saddle) tag += " saddle horse";
+        if (h == temp) tag += " temp horse";
+        if (h == out) tag += " test horse (out)";
+        logState(h, tag.c_str());
+    }
+    HR_INFO("probe: ######## end Probe horses ########");
+}
+
+std::string setLockOnName() {
+    std::string why;
+    const int h = testHorse(why);
+    if (!h) return why;
+    static int pass = 0;
+    const bool second = (pass++ % 2) == 1;
+    const std::string name = second ? "Hitchrail Test 2" : "Hitchrail Test 1";
+    HR_INFO("probe: setLockOnName on test horse %d, variant %d (%s)", h, second ? 2 : 1, second ? "_SET_PED_PROMPT_NAME_2 with VAR_STRING" : "_SET_PED_PROMPT_NAME with a plain string");
+    logSexAndName(h, "lock-on name, before");
+    if (second) PED::_SET_PED_PROMPT_NAME_2(h, varString(name));
+    else PED::_SET_PED_PROMPT_NAME(h, keep(name));
+    logSexAndName(h, "lock-on name, right after");
+    later(h, "lock-on name, +1 s", 1000, false);
+    later(h, "lock-on name, +5 s", 5000, false);
+    return "Lock-on name set to \"" + name + "\": aim at the horse and read its label";
+}
+
+std::string testGender(bool male) {
+    std::string why;
+    const int h = testHorse(why);
+    if (!h) return why;
+    HR_INFO("probe: testGender(%s) on test horse %d", male ? "male 1.0" : "female 0.0", h);
+    logState(h, male ? "gender test male, before" : "gender test female, before");
+    PED::_SET_CHAR_EXPRESSION(h, probe::kSexFeature, male ? 1.0f : 0.0f);
+    PED::_UPDATE_PED_VARIATION(h, false, true, true, true, false);  // the call the RDR3 DB comment says is needed afterwards; same arguments as dress()
+    logSexAndName(h, "gender test, right after");
+    later(h, "gender test, +1 s", 1000, false);
+    later(h, "gender test, +3 s", 3000, false);
+    later(h, "gender test, +10 s", 10000, true);
+    return std::string("Sex set to ") + (male ? "male" : "female") + " on the test horse: look at it, then see Hitchrail.log";
+}
+
+std::string startKeyboard() {
+    if (g_kb.active) return "The keyboard is already open";
+    HR_INFO("probe: DISPLAY_ONSCREEN_KEYBOARD(textType 0, maxInputLength %d)", kKeyboardMaxLen + 1);
+    MISC::DISPLAY_ONSCREEN_KEYBOARD(0, "Hitchrail name test", "", "", "", "", "", kKeyboardMaxLen + 1);
+    g_kb = Keyboard{};
+    g_kb.active = true;
+    g_kb.start = GetTickCount64();
+    return "Type a test name and press Enter";
+}
+
+bool keyboardActive() { return g_kb.active; }
+
+void tick() {
+    keyboardTick();
+    if (!g_later.empty()) {
+        const ULONGLONG now = GetTickCount64();
+        for (size_t i = 0; i < g_later.size();) {
+            if (g_later[i].at > now) {
+                ++i;
+                continue;
+            }
+            const Later l = g_later[i];
+            g_later.erase(g_later.begin() + static_cast<std::ptrdiff_t>(i));
+            if (l.full) logState(l.horse, l.tag.c_str());
+            else logSexAndName(l.horse, l.tag);
+        }
+    }
+}
+
+bool takeNotice(std::string& text) {
+    if (g_notices.empty()) return false;
+    text = g_notices.front();
+    g_notices.erase(g_notices.begin());
+    return true;
+}
+
+void onScriptStart() {
+    if (g_kb.active) MISC::CANCEL_ONSCREEN_KEYBOARD();
+    g_kb = Keyboard{};
+    g_later.clear();
+    g_notices.clear();
+}
+
+}  // namespace hr::NameProbe
