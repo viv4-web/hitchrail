@@ -46,7 +46,8 @@ const char* varString(const std::string& text) {
 
 // Reads a C string a native handed back without trusting the pointer: every page is checked with VirtualQuery first, and the text is
 // cut at maxLen. A bad pointer gives a message instead of a crash.
-std::string safeCString(const char* p, size_t maxLen) {
+std::string safeCString(const char* p, size_t maxLen, bool* ok = nullptr) {
+    if (ok) *ok = false;
     if (!p) return "(null)";
     std::string out;
     const char* q = p;
@@ -56,7 +57,10 @@ std::string safeCString(const char* p, size_t maxLen) {
             return out.empty() ? std::string("(unreadable pointer)") : out + "...(unreadable)";
         const char* end = static_cast<const char*>(mbi.BaseAddress) + mbi.RegionSize;
         while (q < end && out.size() < maxLen) {
-            if (*q == '\0') return out;
+            if (*q == '\0') {
+                if (ok) *ok = true;
+                return out;
+            }
             out += *q++;
         }
     }
@@ -259,8 +263,11 @@ bool openKeyboard(const std::string& purpose, const std::string& title, const st
     const int v = purpose == "test" ? (variant++ % 2) : 0;
     HR_INFO("probe: DISPLAY_ONSCREEN_KEYBOARD(purpose %s, title in %s, default %s, maxInputLength %d)", purpose.c_str(), v == 0 ? "windowTitle" : "p2", probe::quoted(defaultText).c_str(),
             maxChars + 1);
-    if (v == 0) MISC::DISPLAY_ONSCREEN_KEYBOARD(0, keep(title), "", keep(defaultText), "", "", "", maxChars + 1);
-    else MISC::DISPLAY_ONSCREEN_KEYBOARD(0, "", keep(title), keep(defaultText), "", "", "", maxChars + 1);
+    static std::string kbTitle, kbDefault;  // the game may read these while the keyboard is open: not the 16-slot ring
+    kbTitle = title;
+    kbDefault = defaultText;
+    if (v == 0) MISC::DISPLAY_ONSCREEN_KEYBOARD(0, kbTitle.c_str(), "", kbDefault.c_str(), "", "", "", maxChars + 1);
+    else MISC::DISPLAY_ONSCREEN_KEYBOARD(0, "", kbTitle.c_str(), kbDefault.c_str(), "", "", "", maxChars + 1);
     g_kb = Keyboard{};
     g_kb.purpose = purpose;
     g_kb.active = true;
@@ -286,7 +293,9 @@ bool takeKeyboardResult(const std::string& purpose, std::string& text, bool& ok)
 
 std::string readGameName(int horse) {
     if (!exists(horse)) return "";
-    return safeCString(PLAYER::GET_TARGET_CHARACTER_NAME_SCRIPT_OVERRIDE_RAW_STRING(horse), 128);
+    bool ok = false;
+    const std::string s = safeCString(PLAYER::GET_TARGET_CHARACTER_NAME_SCRIPT_OVERRIDE_RAW_STRING(horse), 128, &ok);
+    return ok ? s : std::string();  // an unreadable pointer is "no name", never the error text
 }
 
 void logOwnership(int horse, const char* when) {

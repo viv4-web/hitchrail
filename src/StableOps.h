@@ -46,6 +46,9 @@ bool isOut(const std::string& recordId);
 // probes may change.
 int testHorse();
 
+// The horse taken out for this record, or 0.
+int outHandle(const std::string& recordId);
+
 // exp2: true for a horse Hitchrail created (taken out) in this session.
 bool madeHere(int handle);
 

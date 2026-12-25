@@ -12,6 +12,7 @@ Debug-only game writes (`DebugMenu=1`). From the exp1 log: sex feature 1.0 = fem
 - **Names**: read from the game at store (else remembered by look fingerprint), shown as "Name (Breed - Coat)", Rename in Stored horses with the game keyboard (16 characters), name memory survives the record being dropped on saddling. No global writes; the game's own horse card and stable menu do not show Hitchrail names.
 - **Schema 3**: `givenName`, `names` memory, gender key only if the record had one, cores/health/dirt in `stats`. A schema 1/2 file is copied once to `stable_x.json.schemaN.bak`.
 - **Honour hunt**: `honour:` log lines on every mount/dismount and at saddling, plus Debug item "Mark: honour just changed".
+- Going back to 1.0.1 after a schema 3 save: delete `stable_x.json` and `stable_x.json.bak`, then rename `stable_x.json.schema2.bak` (the copy made before the first schema 3 save) to `stable_x.json`. 1.0.1 refuses schema 3 and may otherwise fall back to an older `.bak`.
 - Debug items: set sex now writes the corrected values; keyboard test alternates where the title goes.
 
 ## [1.1.0-exp1] - experiment, not released

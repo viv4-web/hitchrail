@@ -112,7 +112,7 @@ void keepState(int horse, const Keep& k, const std::string& w) {
     if (s.contains("health") && s["health"].is_number_integer()) {
         const int max = ENTITY::GET_ENTITY_MAX_HEALTH(horse, false), cur = ENTITY::GET_ENTITY_HEALTH(horse);
         const int want = names::restoreValue(s["health"].get<int>(), max);
-        if (cur != want) {
+        if (want > 0 && cur > 0 && !ENTITY::IS_ENTITY_DEAD(horse) && cur != want) {  // never write 0 (that kills the horse) and never touch a dead one
             ENTITY::SET_ENTITY_HEALTH(horse, want, 0);
             HR_INFO("keep[%s]: health: was %d of %d, stored %d -> %d", w.c_str(), cur, max, s["health"].get<int>(), ENTITY::GET_ENTITY_HEALTH(horse));
         }
@@ -206,6 +206,7 @@ void tick() {
         Job& j = g_jobs[i];
         if (!ENTITY::DOES_ENTITY_EXIST(j.horse)) {
             HR_INFO("keep[%s]: horse %d is gone, schedule dropped", j.when.c_str(), j.horse);
+            g_names.erase(j.horse);
             g_jobs.erase(g_jobs.begin() + static_cast<std::ptrdiff_t>(i));
             continue;
         }
@@ -226,6 +227,9 @@ void tick() {
     }
 }
 
-void onScriptStart() { g_jobs.clear(); }
+void onScriptStart() {
+    g_jobs.clear();
+    g_names.clear();
+}
 
 }  // namespace hr::HorseKeeper

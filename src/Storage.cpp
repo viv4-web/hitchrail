@@ -216,7 +216,9 @@ LoadResult load() {
         // A file from an older schema is copied once to stable_x.json.schemaN.bak and that copy is never overwritten (1.0.x can still read it).
         if (parsed.fileSchema < storage::kSchema) {
             const std::wstring keep = main + L".schema" + std::to_wstring(parsed.fileSchema) + L".bak";
-            if (CopyFileW(main.c_str(), keep.c_str(), TRUE)) HR_INFO("Storage: schema %d file copied to %s before it is rewritten as schema %d", parsed.fileSchema, log::narrow(keep).c_str(), storage::kSchema);
+            if (!CopyFileW(main.c_str(), keep.c_str(), TRUE)) {
+                if (GetLastError() != ERROR_FILE_EXISTS) HR_WARN("Storage: could not copy the schema %d file to %s (Windows error %lu)", parsed.fileSchema, log::narrow(keep).c_str(), GetLastError());
+            } else HR_INFO("Storage: schema %d file copied to %s before it is rewritten as schema %d", parsed.fileSchema, log::narrow(keep).c_str(), storage::kSchema);
         }
         g_data = std::move(parsed);
         g_mainGood = true;

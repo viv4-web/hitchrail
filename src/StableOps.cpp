@@ -665,6 +665,11 @@ int testHorse() {
     return 0;
 }
 
+int outHandle(const std::string& recordId) {
+    const auto it = g_out.find(recordId);
+    return it != g_out.end() && it->second.handle != 0 && ENTITY::DOES_ENTITY_EXIST(it->second.handle) ? it->second.handle : 0;
+}
+
 bool madeHere(int handle) { return g_made.count(handle) != 0; }
 
 bool isOut(const std::string& recordId) {

@@ -578,7 +578,7 @@ void finishRename(const std::string& typed, bool ok) {
     Storage::rememberName(names::lookFingerprint(next.model, next.assets), name);
     HR_INFO("Rename: '%s' is now \"%s\"%s", id.c_str(), name.c_str(), name != typed ? " (shortened or cleaned)" : "");
     if (StableOps::isOut(id)) {
-        const int h = StableOps::testHorse();
+        const int h = StableOps::outHandle(id);
         if (h != 0) HorseKeeper::setPromptName(h, name, "rename");
     }
     notice("Renamed to " + name);
@@ -768,6 +768,11 @@ void step() {
         if (NameProbe::takeKeyboardResult("rename", typed, typedOk)) finishRename(typed, typedOk);
     }
     const bool keyboardOpen = NameProbe::keyboardActive();
+    // The Enter or Esc that closed the game keyboard must not also press the menu: skip its input for a few frames afterwards.
+    static bool kbWas = false;
+    static int kbSkip = 0;
+    if (kbWas && !keyboardOpen) kbSkip = 3;
+    kbWas = keyboardOpen;
     const bool pressed = edge && !ctrl && !keyboardOpen;
     // Ctrl + menu key (DebugMenu=1): write the horse blocks to the log from anywhere, mounted or not, near a stable or not.
     if (edge && ctrl && cfg.debugMenu) {
@@ -798,7 +803,8 @@ void step() {
     std::string stableNotice;
     while (StableOps::takeNotice(stableNotice)) notice(stableNotice);
 
-    if (g_open && keyboardOpen) {
+    if (g_open && (keyboardOpen || kbSkip > 0)) {
+        if (!keyboardOpen) --kbSkip;
         g_prevEsc = true;  // the game keyboard has the keys and the screen; the menu waits (a rename result is taken above)
     } else if (g_open) {
         const Context::State& ctx = Context::update(cfg.stableRadius);

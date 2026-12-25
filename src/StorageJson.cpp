@@ -156,6 +156,7 @@ bool parse(const std::string& text, Data& out, std::string& error) {
             }
             for (const json& n : *nit) {
                 NameEntry e;
+                error.clear();
                 if (!n.is_object() || !getString(n, "fp", e.fp, error) || !getString(n, "name", e.name, error)) {
                     if (error.empty()) error = "a 'names' entry is not an object";
                     return false;
