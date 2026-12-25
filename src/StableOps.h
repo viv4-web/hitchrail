@@ -46,6 +46,9 @@ bool isOut(const std::string& recordId);
 // probes may change.
 int testHorse();
 
+// exp2: true for a horse Hitchrail created (taken out) in this session.
+bool madeHere(int handle);
+
 // True when the temp horse is a former saddle horse that has not been stored yet (Take out would replace it as the temp horse).
 bool formerHorsePending();
 

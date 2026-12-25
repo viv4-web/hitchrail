@@ -7,9 +7,13 @@
 
 namespace hr::probe {
 
-// Face feature that sets a horse's sex (list linked from the _SET_CHAR_EXPRESSION entry of the RDR3 native DB: "0xA28B - horse gender
-// (0.0 = female, 1.0 = male)"). Unconfirmed in game until the exp1 test.
+// Face feature of a horse's sex. The RDR3 DB comment says 0.0 = female, 1.0 = male, but the exp1 test (logs/exp1-test.log, 3 mares, 5+ stallions,
+// all consistent) READ it the other way round: IS_PED_MALE=0 -> 1.000, IS_PED_MALE=1 -> 0.000. So 1.0 = female, 0.0 = male. Writing it is
+// verified in exp2.
 inline constexpr int kSexFeature = 0xA28B;
+inline constexpr float kSexFemale = 1.0f;
+inline constexpr float kSexMale = 0.0f;
+inline constexpr float sexValue(bool male) { return male ? kSexMale : kSexFemale; }
 
 // The horse body morphs of the "MetaPedExpression" list linked from the same DB entry (decimal ids as published there). exp1 only READS
 // them (the idea: a horse's exact look may include size, muscles and so on, not just the coat).

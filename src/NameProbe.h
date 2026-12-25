@@ -27,6 +27,19 @@ std::string startKeyboard();
 
 bool keyboardActive();
 
+// The game keyboard for a purpose ("rename", "test"): opens it; false if one is already open. The result is taken by purpose.
+bool openKeyboard(const std::string& purpose, const std::string& title, const std::string& defaultText, int maxChars);
+// True once when a keyboard of this purpose has finished: text is what was typed, ok false when cancelled.
+bool takeKeyboardResult(const std::string& purpose, std::string& text, bool& ok);
+
+// The name the game itself holds for this horse (GET_TARGET_CHARACTER_NAME_SCRIPT_OVERRIDE_RAW_STRING); "" when none.
+std::string readGameName(int horse);
+
+// exp2 honour hunt (DebugMenu only): the ownership state of a horse as one log line, and a watch that logs every time the player mounts
+// or dismounts. markHonour() is the Debug menu item to press when the honour loss pops up.
+void logOwnership(int horse, const char* when);
+void markHonour();
+
 // A notice for the menu (keyboard result, cancelled, ...), one per call; false when none is waiting.
 bool takeNotice(std::string& text);
 

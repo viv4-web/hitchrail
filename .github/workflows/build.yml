@@ -26,6 +26,8 @@ jobs:
           ./storage_json_test
           g++ -std=c++20 -Wall -Wextra -Isrc tests/probe_test.cpp -o probe_test
           ./probe_test
+          g++ -std=c++20 -Wall -Wextra -Isrc -Ithird_party tests/namememory_test.cpp src/StorageJson.cpp -o namememory_test
+          ./namememory_test
           g++ -std=c++20 -Wall -Wextra -Isrc tests/layout_test.cpp -o layout_test
           ./layout_test
           g++ -std=c++20 -Wall -Wextra -Isrc tests/settings_test.cpp -o settings_test

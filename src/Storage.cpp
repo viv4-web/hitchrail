@@ -3,6 +3,7 @@
 #include "Config.h"
 #include "Log.h"
 #include "Limits.h"
+#include "NameMemory.h"
 #include "Profile.h"
 
 #include <windows.h>
@@ -212,6 +213,11 @@ LoadResult load() {
 
     ReadStatus st = readFile(main, text, err);
     if (st == ReadStatus::Ok && storage::parse(text, parsed, error)) {
+        // A file from an older schema is copied once to stable_x.json.schemaN.bak and that copy is never overwritten (1.0.x can still read it).
+        if (parsed.fileSchema < storage::kSchema) {
+            const std::wstring keep = main + L".schema" + std::to_wstring(parsed.fileSchema) + L".bak";
+            if (CopyFileW(main.c_str(), keep.c_str(), TRUE)) HR_INFO("Storage: schema %d file copied to %s before it is rewritten as schema %d", parsed.fileSchema, log::narrow(keep).c_str(), storage::kSchema);
+        }
         g_data = std::move(parsed);
         g_mainGood = true;
         r.ok = true;
@@ -273,6 +279,17 @@ bool upsert(const storage::HorseRecord& record) {
             static_cast<unsigned long long>(g_data.horses.size()));
     return true;
 }
+
+bool rememberName(const std::string& fingerprint, const std::string& name) {
+    storage::Data next = g_data;
+    if (!names::remember(next.names, fingerprint, name)) return false;
+    if (!save(next)) return false;
+    g_data = std::move(next);
+    HR_INFO("Storage: name memory %s -> \"%s\" (%llu remembered)", fingerprint.c_str(), name.c_str(), static_cast<unsigned long long>(g_data.names.size()));
+    return true;
+}
+
+std::string recallName(const std::string& fingerprint) { return names::recall(g_data.names, fingerprint); }
 
 const storage::HorseRecord* find(const std::string& id) {
     for (const storage::HorseRecord& h : g_data.horses)

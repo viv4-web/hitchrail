@@ -10,7 +10,7 @@
 namespace hr::storage {
 
 // Schema 2 adds the per-horse "assets" list (exact look). Schema 1 files still load; files are written as schema 2.
-constexpr int kSchema = 2;
+constexpr int kSchema = 3;  // 3: givenName, name memory, gender presence, state (cores/health/dirt) in stats
 constexpr int kMinSchema = 1;
 
 struct HorseRecord {
@@ -18,6 +18,8 @@ struct HorseRecord {
     std::string name;
     std::string model;  // hash as "0x..."
     int gender = 0;
+    bool hasGender = true;  // false for a record read from a file without a "gender" key: it is then written back without one (stays unchanged)
+    std::string givenName;  // the name the player gave the horse (read from the game at store, or typed in Rename); empty = none
     std::vector<std::string> components;  // hashes as "0x..."
     std::vector<std::string> assets;      // exact look, one text per meta-ped asset layer (Appearance.h); empty in old records
     int bondLevel = 0;
@@ -27,8 +29,15 @@ struct HorseRecord {
     nlohmann::json extra = nlohmann::json::object();  // fields this build does not know, kept so a re-save loses nothing
 };
 
+// Name memory: look fingerprint (NameMemory.h) -> name, kept after a record is dropped on saddling, so the name is not lost.
+struct NameEntry {
+    std::string fp, name;
+};
+
 struct Data {
     std::vector<HorseRecord> horses;
+    std::vector<NameEntry> names;
+    int fileSchema = kSchema;  // schema number found in the file that was parsed (not written)
     nlohmann::json extra = nlohmann::json::object();  // unknown top-level fields, kept the same way
 };
 

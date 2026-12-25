@@ -4,7 +4,9 @@
 #include "Context.h"
 #include "Appearance.h"
 #include "HorseInfo.h"
+#include "HorseKeeper.h"
 #include "HorseSnapshot.h"
+#include "NameMemory.h"
 #include "Log.h"
 #include "NameProbe.h"
 #include "Rotation.h"
@@ -304,6 +306,9 @@ void settleTick() {
     HorseSnapshot::applyAttributes(g_s.horse, g_rec.stats, "at take out, after the owner and temp horse calls");
     NameProbe::logState(g_s.horse, "take out, settled, after Hitchrail attribute write");
     ENTITY::RESET_ENTITY_ALPHA(g_s.horse);
+    // exp2: name, look, sex, state and ranks from the record, now and again at +2.5 s and +5 s (and after saddling, see StableOps).
+    HorseKeeper::schedule(g_s.horse, HorseKeeper::fromRecord(g_rec), "take out", {0, 2500, 5000});
+    NameProbe::logOwnership(g_s.horse, "take out, settled");
     // Let the game clean the horse up again when the player leaves it (it is no longer kept alive by this script).
     alignas(8) std::int64_t h = g_s.horse;
     ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED(reinterpret_cast<Entity*>(&h));
@@ -313,7 +318,7 @@ void settleTick() {
                 male == (g_rec.gender == 1) ? "same" : "DIFFERENT");
     }
     if (!g_s.tempOk) HR_WARN("take out: the game never reported the horse as the temp horse (%d attempts); mounting it may cost honour, see the getters above", g_s.tempAttempts);
-    finish(true, g_rec.name + " is ready");
+    finish(true, names::displayLabel(g_rec.givenName, g_rec.name) + " is ready");
 }
 
 }  // namespace

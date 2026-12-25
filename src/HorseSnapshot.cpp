@@ -2,7 +2,10 @@
 
 #include "HorseInfo.h"
 #include "Log.h"
+#include "NameMemory.h"
 #include "NameProbe.h"
+#include "Storage.h"
+#include "ProbeText.h"
 #include "Rotation.h"
 #include "natives/natives.h"
 
@@ -102,7 +105,8 @@ Result take(int horse) {
 
     NameProbe::logState(saddle, "store, snapshot");  // exp1: read-only; the values the horse has when it goes into the stable
 
-    // Name: no native reads a horse's player-given name, so the record carries the breed label.
+    // Name: the record's `name` stays the breed label; `givenName` is what the game holds for the horse (GET_TARGET_CHARACTER_NAME_SCRIPT_OVERRIDE_RAW_STRING,
+    // exp1: returned "QZNAMETWO" for a horse named at a game stable), else the name remembered for this look (Storage::recallName).
     if (rec.components.empty() && rec.assets.empty() && outfit == 0) {
         r.error = "Could not read this horse's look, so it was not stored";
         HR_WARN("snapshot: no components and no outfit hash read; refusing to store");
@@ -113,7 +117,17 @@ Result take(int horse) {
     rec.model = horse::hashString(model);
     rec.gender = male ? 1 : 0;
     rec.storedAt = isoNow();
-    rec.stats = nlohmann::json{{"outfit", horse::hashString(outfit)}, {"nameSource", "model"}, {"male", male != 0}, {"state", rotation::kStateStored}, {"attributes", attrs}};
+    const std::string fp = names::lookFingerprint(rec.model, rec.assets);
+    const std::string gameName = NameProbe::readGameName(saddle), remembered = Storage::recallName(fp);
+    rec.givenName = names::chooseName(gameName, remembered);
+    HR_INFO("snapshot: name: the game says %s, remembered %s -> %s", probe::quoted(gameName).c_str(), probe::quoted(remembered).c_str(), probe::quoted(rec.givenName).c_str());
+    rec.stats = nlohmann::json{{"outfit", horse::hashString(outfit)}, {"nameSource", gameName.empty() ? (remembered.empty() ? "none" : "memory") : "game"}, {"male", male != 0},
+                               {"state", rotation::kStateStored}, {"attributes", attrs}};
+    // State, to be put back at take-out (exp1: a new horse gets the game's own cores and health, not these). Cores 0 and 1 are health and stamina.
+    rec.stats["cores"] = nlohmann::json::array({ATTRIBUTE::_GET_ATTRIBUTE_CORE_VALUE(saddle, 0), ATTRIBUTE::_GET_ATTRIBUTE_CORE_VALUE(saddle, 1)});
+    rec.stats["health"] = ENTITY::GET_ENTITY_HEALTH(saddle);
+    rec.stats["healthMax"] = ENTITY::GET_ENTITY_MAX_HEALTH(saddle, false);
+    rec.stats["dirt"] = PED::_GET_PED_DIRT_LEVEL(saddle, false);
 
     r.ok = true;
     r.record = std::move(rec);

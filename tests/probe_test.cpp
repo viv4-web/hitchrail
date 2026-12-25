@@ -19,6 +19,7 @@ static int g_fail = 0;
 
 int main() {
     CHECK(kSexFeature == 41611);
+    CHECK(sexValue(false) == 1.0f && sexValue(true) == 0.0f);  // 1.0 = female, 0.0 = male (exp1 log)
     // The morph list has no duplicate id and never contains the sex feature (that one is read on its own).
     std::set<int> ids;
     for (const Expression& e : kHorseMorphs) {

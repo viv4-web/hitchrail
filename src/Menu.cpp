@@ -4,7 +4,9 @@
 #include "Context.h"
 #include "HorseInfo.h"
 #include "HorseLog.h"
+#include "HorseKeeper.h"
 #include "HorseRestore.h"
+#include "NameMemory.h"
 #include "NameProbe.h"
 #include "Layout.h"
 #include "MenuScene.h"
@@ -43,8 +45,8 @@ constexpr Hash kLeft = 0xA65EBAB4;    // INPUT_FRONTEND_LEFT    Arrow Left  / D-
 constexpr Hash kRight = 0xDEB34313;   // INPUT_FRONTEND_RIGHT   Arrow Right / D-pad right
 constexpr Hash kPauseAlt = 0x4A903C11;  // INPUT_FRONTEND_PAUSE_ALTERNATE  Esc
 
-enum Item { StoreHorse, StoredHorses, Locked, Settings, LogHorses, LogStory, DumpGlobals, ProbeHorses, TestLockOn, TestKeyboard, TestFemale, TestMale, ClearHorses, Close };
-constexpr int ItemCount = 14;
+enum Item { StoreHorse, StoredHorses, Locked, Settings, LogHorses, LogStory, DumpGlobals, ProbeHorses, TestLockOn, TestKeyboard, TestFemale, TestMale, MarkHonour, ClearHorses, Close };
+constexpr int ItemCount = 15;
 
 // F7 opens this menu anywhere (rot5). The menu is "settings only" when the stable flow is not available (not at a stable, mounted,
 // mission, story gate closed): then only Settings, the Debug tools and Close are shown, and the Locked row says why.
@@ -67,6 +69,7 @@ bool itemVisible(int item) {
         case TestKeyboard:
         case TestFemale:
         case TestMale:
+        case MarkHonour:
         case ClearHorses: return config().debugMenu;
         default: return true;
     }
@@ -298,6 +301,7 @@ std::string itemLabel(int item) {
         case TestKeyboard: return "Test: game keyboard";
         case TestFemale: return "Test: set sex female";
         case TestMale: return "Test: set sex male";
+        case MarkHonour: return "Mark: honour just changed";
         case ClearHorses: return "Clear stored horses";
         case Close: return "Close";
     }
@@ -387,6 +391,10 @@ void activate(int item) {
         case TestMale:
             notice(NameProbe::testGender(true));
             break;
+        case MarkHonour:
+            NameProbe::markHonour();
+            notice("Honour mark written to Hitchrail.log (lines start honour:)");
+            break;
         case TestKeyboard: {
             const std::string msg = NameProbe::startKeyboard();
             if (NameProbe::keyboardActive()) closeMenu("keyboard test");  // the game keyboard takes over; the menu would fight it for the keys
@@ -417,6 +425,7 @@ const char* itemDescription(int item) {
         case TestKeyboard: return "exp1: open the game's on-screen keyboard and log what it returns.";
         case TestFemale: return "exp1: sex female on your unsaddled taken-out horse. Do not saddle it after.";
         case TestMale: return "exp1: sex male on your unsaddled taken-out horse. Do not saddle it after.";
+        case MarkHonour: return "exp2: press when the honour loss pops up; logs the horse state.";
         case ClearHorses: return "Debug: delete every stored horse of this profile.";
         case Close: return "Close this menu.";
     }
@@ -510,7 +519,8 @@ void changeSetting(int s, int dir) {
 
 // ---- Stored horses, Detail, Confirm ---------------------------------------------------------------------
 
-constexpr int kDetailRows = 2;  // Take out, Back
+constexpr int kDetailRows = 3;  // Take out, Rename, Back
+std::string g_renameId;      // the record being renamed while the game keyboard is open
 
 // Start taking a stored horse out and close the menu so the player sees it arrive.
 void beginTakeOut(const std::string& id) {
@@ -535,8 +545,43 @@ void activateDetail(int row) {
             if (HorseRestore::busy()) notice("A horse is already being taken out");
             else beginTakeOut(g_curId);
             break;
+        case 1: {
+            const storage::HorseRecord* r = Storage::find(g_curId);
+            if (!r) { notice("That horse is no longer stored"); break; }
+            g_renameId = r->id;
+            if (!NameProbe::openKeyboard("rename", "Name your horse", r->givenName, names::kMaxNameChars)) {
+                g_renameId.clear();
+                notice("The keyboard is already open");
+            }
+            break;
+        }
         default: g_screenId = Screen::Stored; break;
     }
+}
+
+// The game keyboard finished: apply the new name (an empty or cancelled entry changes nothing).
+void finishRename(const std::string& typed, bool ok) {
+    const std::string id = g_renameId;
+    g_renameId.clear();
+    const storage::HorseRecord* r = Storage::find(id);
+    const std::string name = names::clampName(typed);
+    if (!ok || name.empty() || !r) {
+        HR_INFO("Rename: no change (%s)", !r ? "the horse is gone" : !ok ? "cancelled" : "empty");
+        return;
+    }
+    storage::HorseRecord next = *r;
+    next.givenName = name;
+    if (!Storage::upsert(next)) {
+        notice("Could not save the name, see Hitchrail.log");
+        return;
+    }
+    Storage::rememberName(names::lookFingerprint(next.model, next.assets), name);
+    HR_INFO("Rename: '%s' is now \"%s\"%s", id.c_str(), name.c_str(), name != typed ? " (shortened or cleaned)" : "");
+    if (StableOps::isOut(id)) {
+        const int h = StableOps::testHorse();
+        if (h != 0) HorseKeeper::setPromptName(h, name, "rename");
+    }
+    notice("Renamed to " + name);
 }
 
 void activateConfirm(int row) {
@@ -622,7 +667,7 @@ std::vector<std::string> storedLabels() {
     std::vector<std::string> raw;
     for (const storage::HorseRecord& r : Storage::data().horses) {
         unsigned mh = 0;
-        raw.push_back(horse::parseHash(r.model, mh) ? horse::coatLabel(mh) : r.name);
+        raw.push_back(names::displayLabel(r.givenName, horse::parseHash(r.model, mh) ? horse::coatLabel(mh) : r.name));
     }
     return horse::uniqueLabels(raw);
 }
@@ -661,9 +706,10 @@ void drawMenu() {
         }
         case Screen::Detail:
             m.subtitle = cur ? curLabel : "Stored horse";
-            m.rows = {{"Take out", "", true, false}, {"Back", "", true, false}};
+            m.rows = {{"Take out", "", true, false}, {"Rename", "", true, false}, {"Back", "", true, false}};
             m.selected = g_detailSel;
             m.description = g_detailSel == 0 ? (cur && StableOps::isOut(cur->id) ? "Already out. Saddle it, or it returns when it is gone." : "Bring " + (cur ? curLabel : std::string("it")) + " out next to the stablehand.")
+                          : g_detailSel == 1 ? "Give it a name with the game keyboard (16 characters). Only Hitchrail shows it."
                           : (cur ? curLabel + ", stored " + horse::dateOnly(cur->storedAt) : std::string());
             m.hints = hintsBackSelect();
             break;
@@ -715,6 +761,12 @@ void step() {
         std::string probeNotice;
         while (NameProbe::takeNotice(probeNotice)) notice(probeNotice);
     }
+    HorseKeeper::tick();
+    {
+        std::string typed;
+        bool typedOk = false;
+        if (NameProbe::takeKeyboardResult("rename", typed, typedOk)) finishRename(typed, typedOk);
+    }
     const bool keyboardOpen = NameProbe::keyboardActive();
     const bool pressed = edge && !ctrl && !keyboardOpen;
     // Ctrl + menu key (DebugMenu=1): write the horse blocks to the log from anywhere, mounted or not, near a stable or not.
@@ -746,7 +798,9 @@ void step() {
     std::string stableNotice;
     while (StableOps::takeNotice(stableNotice)) notice(stableNotice);
 
-    if (g_open) {
+    if (g_open && keyboardOpen) {
+        g_prevEsc = true;  // the game keyboard has the keys and the screen; the menu waits (a rename result is taken above)
+    } else if (g_open) {
         const Context::State& ctx = Context::update(cfg.stableRadius);
         const bool settingsOnlyStays = g_settingsOnly && ctx.reason != Context::Reason::Online && ctx.reason != Context::Reason::Dead && ctx.reason != Context::Reason::Cutscene;
         if (ctx.reason != Context::Reason::Ok && !settingsOnlyStays) {

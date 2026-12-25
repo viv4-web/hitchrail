@@ -297,3 +297,23 @@ Debug-only experiment (`DebugMenu=1`). It writes nothing into the game except th
 | `ENTITY::GET_ENTITY_MAX_HEALTH` | `0x15D757606D170C3C` | Read. | untested |
 | `PED::_GET_PED_DIRT_LEVEL` | `0x0105FEE8F9091255` | Read both layers (0.0..1.0; the RDR3 DB comment says scripts pass true). | untested |
 | `PED::_GET_PED_DAMAGE_CLEANLINESS` | `0x88EFFED5FE8B0B4A` | Read (0 poor, 1 good, 2 perfect). | untested |
+
+
+## 1.1.0-exp2: keeper, names, honour hunt (all UNTESTED in game)
+
+Debug-only (`DebugMenu=1`): every write below is skipped without it. exp1 result that changed a value: the sex feature 0xA28B reads **1.0 = female, 0.0 = male** (3 mares, 5+ stallions in logs/exp1-test.log), the reverse of the DB comment. Names: `GET_TARGET_CHARACTER_NAME_SCRIPT_OVERRIDE_RAW_STRING` returned the name given at a game stable (documented above), `_SET_PED_PROMPT_NAME` text sticks to the ped through saddling but the game's horse card ignores it. No script global is written.
+
+| Native | Hash | Used for | Tested result |
+| --- | --- | --- | --- |
+| `ATTRIBUTE::SET_ATTRIBUTE_BONUS_RANK` | `0x920F9488BD115EFB` | Keeper: bring an attribute above its stored rank back down (exp1: attributes 5/6 get +2 on saddling). | untested |
+| `ATTRIBUTE::SET_ATTRIBUTE_BASE_RANK` | `0x5DA12E025D47D4E5` | Keeper: second try for the same. | untested |
+| `ATTRIBUTE::_SET_ATTRIBUTE_CORE_VALUE` | `0xC6258F41D86676E0` | Keeper: put cores 0 (health) and 1 (stamina) back to the stored value, never above it. | untested |
+| `ENTITY::SET_ENTITY_HEALTH` | `0xAC2767ED8BDFAB15` | Keeper: health back to the stored value, never above the game's maximum. | untested |
+| `PED::_SET_PED_DIRT_CLEANED` | `0xE3144B932DFDFF65` | Keeper: dirt back to the stored value (arguments level, -1, true, true; unverified meaning). | untested |
+| `PED::_EQUIP_META_PED_OUTFIT_PRESET` | `0x77FF8D35EEC6BBC4` | Keeper: last step only, when a horse still has 0 layers. | untested |
+| `PED::_SET_META_PED_TAG` | `0xBC6DF00D7A4A6819` | Keeper: the stored asset layers, again after take-out and saddling. | untested |
+| `PED::GET_MOUNT` | `0xE7E11B8DCBED1058` | Honour hunt: which horse the player rides (mount watch). | untested |
+| `PED::IS_PED_ON_MOUNT` | `0x460BC76A0E10655E` | Honour hunt. | untested |
+| `PED::_GET_HORSE_TAMING_STATE` | `0x454AD4DA6C41B5BD` | Honour hunt: ownership line. | untested |
+| `PLAYER::GET_MOUNT_OWNED_BY_PLAYER` | `0xF49F14462F0AE27C` | Honour hunt: ownership line. | untested |
+| `ENTITY::IS_ENTITY_DEAD` | `0x7D5B1F88E7504BBA` | Honour hunt: ownership line. | untested |
