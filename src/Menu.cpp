@@ -415,8 +415,8 @@ const char* itemDescription(int item) {
         case ProbeHorses: return "exp1: log sex, names, cores, health, dirt, attributes, morphs of horses within 15 m.";
         case TestLockOn: return "exp1: set the lock-on text of your taken-out, unsaddled horse; aim at it to read it.";
         case TestKeyboard: return "exp1: open the game's on-screen keyboard and log what it returns.";
-        case TestFemale: return "exp1: set the sex feature to female on your taken-out, unsaddled horse.";
-        case TestMale: return "exp1: set the sex feature to male on your taken-out, unsaddled horse.";
+        case TestFemale: return "exp1: sex female on your unsaddled taken-out horse. Do not saddle it after.";
+        case TestMale: return "exp1: sex male on your unsaddled taken-out horse. Do not saddle it after.";
         case ClearHorses: return "Debug: delete every stored horse of this profile.";
         case Close: return "Close this menu.";
     }

@@ -1,5 +1,6 @@
 #include "NameProbe.h"
 
+#include "Config.h"
 #include "HorseInfo.h"
 #include "HorseLog.h"
 #include "Log.h"
@@ -145,7 +146,7 @@ int testHorse(std::string& why) {
         return 0;
     }
     const Player player = PLAYER::PLAYER_ID();
-    if (h == PLAYER::_GET_SADDLE_HORSE_FOR_PLAYER(player) || h == PLAYER::GET_MOUNT_OWNED_BY_PLAYER(player)) {
+    if (h == PLAYER::_GET_SADDLE_HORSE_FOR_PLAYER(player)) {  // not the owned-mount getter: take-out makes the player own the horse on purpose
         why = "That horse is already yours; the probe changes only an unsaddled test horse";
         return 0;
     }
@@ -155,6 +156,7 @@ int testHorse(std::string& why) {
 }  // namespace
 
 void logState(int horse, const char* when) {
+    if (!config().debugMenu) return;  // exp1 is debug-only: normal users get no extra log lines
     const std::string w = when ? when : "";
     if (!exists(horse)) {
         HR_INFO("probe: [%s] horse %d does not exist", w.c_str(), horse);
