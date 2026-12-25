@@ -4,8 +4,11 @@
 #include "Context.h"
 #include "Appearance.h"
 #include "HorseInfo.h"
+#include "HorseKeeper.h"
 #include "HorseSnapshot.h"
+#include "NameMemory.h"
 #include "Log.h"
+#include "NameProbe.h"
 #include "Rotation.h"
 #include "SpawnSpot.h"
 #include "StableOps.h"
@@ -260,6 +263,7 @@ std::string spawn() {
     ++g_s.tempAttempts;
     HR_INFO("take out: SET_PED_OWNS_ANIMAL(player ped, %d, true); SET_PED_AS_TEMP_PLAYER_HORSE(player, %d) -> %d (attempt 1)", horse, horse, temp);
     logGetters("right after spawn", horse);
+    NameProbe::logState(horse, "take out, right after spawn (what a newly created horse starts with)");
     if (PLAYER::_GET_SADDLE_HORSE_FOR_PLAYER(player) == horse) return deleteSpawned(horse) ? "The game made the horse your saddle horse, so it was removed" : "The horse became your saddle horse and could not be removed";
 
     TASK::TASK_GO_TO_ENTITY(horse, me, 12000, 3.0f, 1.0f, 0.0f, 0);
@@ -298,8 +302,13 @@ void settleTick() {
     logGetters("2 s later", g_s.horse);
     // rot3 wrote the attributes before the ownership calls; mounting then cost honour again (rot2: no loss). They are now written
     // after everything else is in place, so the order of the calls that rot2 proved is untouched.
+    NameProbe::logState(g_s.horse, "take out, settled, before Hitchrail attribute write");
     HorseSnapshot::applyAttributes(g_s.horse, g_rec.stats, "at take out, after the owner and temp horse calls");
+    NameProbe::logState(g_s.horse, "take out, settled, after Hitchrail attribute write");
     ENTITY::RESET_ENTITY_ALPHA(g_s.horse);
+    // exp2: name, look, sex, state and ranks from the record, now and again at +2.5 s and +5 s (and after saddling, see StableOps).
+    HorseKeeper::schedule(g_s.horse, HorseKeeper::fromRecord(g_rec), "take out", {0, 2500, 5000});
+    NameProbe::logOwnership(g_s.horse, "take out, settled");
     // Let the game clean the horse up again when the player leaves it (it is no longer kept alive by this script).
     alignas(8) std::int64_t h = g_s.horse;
     ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED(reinterpret_cast<Entity*>(&h));
@@ -309,7 +318,7 @@ void settleTick() {
                 male == (g_rec.gender == 1) ? "same" : "DIFFERENT");
     }
     if (!g_s.tempOk) HR_WARN("take out: the game never reported the horse as the temp horse (%d attempts); mounting it may cost honour, see the getters above", g_s.tempAttempts);
-    finish(true, g_rec.name + " is ready");
+    finish(true, names::displayLabel(g_rec.givenName, g_rec.name) + " is ready");
 }
 
 }  // namespace

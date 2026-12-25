@@ -267,3 +267,53 @@ rot7's "Dump script globals" closed the game. Script Hook's `getGlobalPtr(i)` is
 ## 1.0.0-rc1: detector rule from the rot8 test (UNTESTED in game)
 
 rot8 test log (2026-12-06): "Americans at Rest" read 249=0 35740=0 (Closed), "Exit Pursued" 1/1 and a 7 Feb 1899 save 1/1 (Open), identical at script start and +10 s, so no delay is needed. The game-start save (24 Feb 1899) read 249=1 35740=2: 35740 is a progress counter, not a flag. Rule now: Open = 249 == 1 and 35740 >= 1; Closed = both 0; anything else Unknown (locked, one WARN with both values). Any other RDR2.exe version: not read, story gate skipped, one WARN. Owner and stolen candidates for the stolen-horse test: the `OWNER/STOLEN FLAGS` line of "Log nearby horses" (no dedicated "stolen" native was found; these are `_GET_PLAYER_OWNER_OF_MOUNT`, `_GET_ACTIVE_ANIMAL_OWNER`, `_IS_ENTITY_OWNED_BY_PERSISTENCE_SYSTEM`, `_GET_HORSE_TAMING_STATE`, `_GET_ANIMAL_IS_WILD`, `IS_PED_LASSOED`, `_IS_ANIMAL_CONTROLLED_BY_A_PLAYER`, `_GET_LAST_MOUNT`).
+
+
+## 1.1.0-exp1: name and sex probes (all UNTESTED in game)
+
+Debug-only experiment (`DebugMenu=1`). It writes nothing into the game except the lock-on text and the sex feature of a horse Hitchrail took out and nobody has saddled (the "test horse"); everything else is read-only. Sources: the RDR3 native DB (`_SET_CHAR_EXPRESSION` comment: "This native also allows you to change a horse's gender", feature list `0xA28B - horse gender (0.0 = female, 1.0 = male)`; the DB has no native that reads or sets a horse's saved name). `tools/find_in_globals.py` searches a globals dump for a name.
+
+| Native | Hash | Used for | Tested result |
+| --- | --- | --- | --- |
+| `PED::_SET_CHAR_EXPRESSION` | `0x5653AB26C82938CF` | Test horse only: sex face feature 0xA28B (0.0 female, 1.0 male). Needs _UPDATE_PED_VARIATION after. | untested |
+| `PED::_GET_CHAR_EXPRESSION` | `0xFD1BA1EEF7985BB8` | Read the sex feature and 24 horse body morphs (read only, every probe). | untested |
+| `PED::_UPDATE_PED_VARIATION` | `0xCC8CA3E88256E58F` | After the sex feature is set (same arguments as dress()). | untested |
+| `PED::_SET_PED_PROMPT_NAME` | `0x4A48B6E03BABB4AC` | Test horse only: lock-on text. Called _SET_INFO_NAME_FROM_STRING in newer DB commits. Plain string. | untested |
+| `PED::_SET_PED_PROMPT_NAME_2` | `0x19B14E04B009E28B` | Test horse only: the same with a VAR_STRING (newer DB name _SET_INFO_NAME_FROM_STRING_2). | untested |
+| `PLAYER::GET_TARGET_CHARACTER_NAME_SCRIPT_OVERRIDE_RAW_STRING` | `0x755E08680F21EF30` | Read: does it return what the lock-on text was set to? (the string pointer is checked with VirtualQuery before it is read) | untested |
+| `PLAYER::GET_TARGET_CHARACTER_NAME_SCRIPT_OVERRIDE_HASH` | `0x0335106F3ACABBED` | Read: name override as a label hash. | untested |
+| `PLAYER::GET_TARGET_CHARACTER_NAME_FOR_LOCAL_PLAYER` | `0x36E3D8B5A6552FE8` | Read: the name hash the game shows the local player for this ped. | untested |
+| `MISC::DISPLAY_ONSCREEN_KEYBOARD` | `0x044131118D8DB3CD` | Keyboard test: textType 0, title, max length 65. | untested |
+| `MISC::UPDATE_ONSCREEN_KEYBOARD` | `0x37DF360F235A3893` | Keyboard test: 0 editing, 1 finished, 2 cancelled, 3 not active. | untested |
+| `MISC::GET_ONSCREEN_KEYBOARD_RESULT` | `0xAFB4CF58A4A292B1` | Keyboard test: valid only on the tick UPDATE returned 1. | untested |
+| `MISC::CANCEL_ONSCREEN_KEYBOARD` | `0x58A39BE597CE99CD` | Keyboard test: on timeout and on script restart. | untested |
+| `ATTRIBUTE::_GET_ATTRIBUTE_CORE_VALUE` | `0x36731AC041289BB1` | Read cores 0..2 (0..100). | untested |
+| `ATTRIBUTE::_IS_ATTRIBUTE_CORE_OVERPOWERED` | `0x200373A8DF081F22` | Read cores 0..2. | untested |
+| `ATTRIBUTE::GET_ATTRIBUTE_BONUS_RANK` | `0x0EFA71F4B4330E04` | Read; the argument is a core index (RDR3 DB name coreIndex). | untested |
+| `ATTRIBUTE::GET_ATTRIBUTE_BASE_RANK` | `0x147149F2E909323C` | Read, attributes 0..9 (the attribute 5/6 rank question). | untested |
+| `ATTRIBUTE::GET_MAX_ATTRIBUTE_RANK` | `0x704674A0535A471D` | Read, attributes 0..9. | untested |
+| `ATTRIBUTE::GET_MAX_ATTRIBUTE_POINTS` | `0x223BF310F854871C` | Read, attributes 0..9. | untested |
+| `ENTITY::GET_ENTITY_HEALTH` | `0x82368787EA73C0F7` | Read. | untested |
+| `ENTITY::GET_ENTITY_MAX_HEALTH` | `0x15D757606D170C3C` | Read. | untested |
+| `PED::_GET_PED_DIRT_LEVEL` | `0x0105FEE8F9091255` | Read both layers (0.0..1.0; the RDR3 DB comment says scripts pass true). | untested |
+| `PED::_GET_PED_DAMAGE_CLEANLINESS` | `0x88EFFED5FE8B0B4A` | Read (0 poor, 1 good, 2 perfect). | untested |
+
+
+## 1.1.0-exp2: keeper, names, honour hunt (all UNTESTED in game)
+
+Debug-only (`DebugMenu=1`): every write below is skipped without it. exp1 result that changed a value: the sex feature 0xA28B reads **1.0 = female, 0.0 = male** (3 mares, 5+ stallions in logs/exp1-test.log), the reverse of the DB comment. Names: `GET_TARGET_CHARACTER_NAME_SCRIPT_OVERRIDE_RAW_STRING` returned the name given at a game stable (documented above), `_SET_PED_PROMPT_NAME` text sticks to the ped through saddling but the game's horse card ignores it. No script global is written.
+
+| Native | Hash | Used for | Tested result |
+| --- | --- | --- | --- |
+| `ATTRIBUTE::SET_ATTRIBUTE_BONUS_RANK` | `0x920F9488BD115EFB` | Keeper: bring an attribute above its stored rank back down (exp1: attributes 5/6 get +2 on saddling). | untested |
+| `ATTRIBUTE::SET_ATTRIBUTE_BASE_RANK` | `0x5DA12E025D47D4E5` | Keeper: second try for the same. | untested |
+| `ATTRIBUTE::_SET_ATTRIBUTE_CORE_VALUE` | `0xC6258F41D86676E0` | Keeper: put cores 0 (health) and 1 (stamina) back to the stored value, never above it. | untested |
+| `ENTITY::SET_ENTITY_HEALTH` | `0xAC2767ED8BDFAB15` | Keeper: health back to the stored value, never above the game's maximum. | untested |
+| `PED::_SET_PED_DIRT_CLEANED` | `0xE3144B932DFDFF65` | Keeper: dirt back to the stored value (arguments level, -1, true, true; unverified meaning). | untested |
+| `PED::_EQUIP_META_PED_OUTFIT_PRESET` | `0x77FF8D35EEC6BBC4` | Keeper: last step only, when a horse still has 0 layers. | untested |
+| `PED::_SET_META_PED_TAG` | `0xBC6DF00D7A4A6819` | Keeper: the stored asset layers, again after take-out and saddling. | untested |
+| `PED::GET_MOUNT` | `0xE7E11B8DCBED1058` | Honour hunt: which horse the player rides (mount watch). | untested |
+| `PED::IS_PED_ON_MOUNT` | `0x460BC76A0E10655E` | Honour hunt. | untested |
+| `PED::_GET_HORSE_TAMING_STATE` | `0x454AD4DA6C41B5BD` | Honour hunt: ownership line. | untested |
+| `PLAYER::GET_MOUNT_OWNED_BY_PLAYER` | `0xF49F14462F0AE27C` | Honour hunt: ownership line. | untested |
+| `ENTITY::IS_ENTITY_DEAD` | `0x7D5B1F88E7504BBA` | Honour hunt: ownership line. | untested |

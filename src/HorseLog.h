@@ -7,11 +7,16 @@
 //   logNearby(why)  one block per horse within 15 m, plus the player's saddle / active / temp horse wherever it is.
 //   tick()          call every frame: when the player's saddle horse changes, logs old and new horse.
 
+#include <vector>
+
 namespace hr::HorseLog {
 
 constexpr float kRadius = 15.0f;  // metres
 
 void logNearby(const char* why);
+
+// The horses logNearby would log: the player's saddle / active / temp / owned / mounted horse plus every horse within kRadius.
+std::vector<int> nearbyHorses();
 void tick();
 
 }  // namespace hr::HorseLog

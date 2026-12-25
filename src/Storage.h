@@ -52,6 +52,10 @@ const storage::Data& data();
 // Insert, or replace the record with the same id, then save. False (and logged) on failure.
 bool upsert(const storage::HorseRecord& record);
 
+// Name memory (NameMemory.h): remember a name for a look fingerprint and save. False if nothing changed or the save failed.
+bool rememberName(const std::string& fingerprint, const std::string& name);
+std::string recallName(const std::string& fingerprint);
+
 // The record with this id, or nullptr. Valid until the next change to the store.
 const storage::HorseRecord* find(const std::string& id);
 

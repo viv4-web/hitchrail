@@ -11,7 +11,9 @@
 #include "Context.h"
 #include "Log.h"
 #include "GlobalsDump.h"
+#include "HorseKeeper.h"
 #include "Menu.h"
+#include "NameProbe.h"
 #include "StableOps.h"
 #include "StoryGate.h"
 #include "UiPrompt.h"
@@ -71,6 +73,8 @@ void scriptMain() {
                 hr::UiPrompt::onScriptStart();
                 hr::GlobalsDump::abort();
                 hr::StoryGate::onScriptStart();
+                hr::NameProbe::onScriptStart();
+                hr::HorseKeeper::onScriptStart();
             }
             hr::Menu::tick();  // never throws
             sh::scriptWait(0);

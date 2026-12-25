@@ -4,6 +4,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ## [Unreleased]
 
+## [1.1.0-exp2] - experiment, not released
+
+Debug-only game writes (`DebugMenu=1`). From the exp1 log: sex feature 1.0 = female; a taken-out horse gets the game's own cores and health; saddling adds +2 rank to attributes 5 and 6; a game-named horse's name is readable.
+
+- **Keeper** (`HorseKeeper`): after take-out (+0, 2.5, 5 s) and after saddling (+0.5, 2.5, 5 s) puts back, from the record: lock-on name, look (asset layers, preset ladder if 0 layers), sex (1.0 female / 0.0 male), health/cores/dirt (never above stored or the game maximum), attribute ranks above stored. Every step logs `keep[...]`.
+- **Names**: read from the game at store (else remembered by look fingerprint), shown as "Name (Breed - Coat)", Rename in Stored horses with the game keyboard (16 characters), name memory survives the record being dropped on saddling. No global writes; the game's own horse card and stable menu do not show Hitchrail names.
+- **Schema 3**: `givenName`, `names` memory, gender key only if the record had one, cores/health/dirt in `stats`. A schema 1/2 file is copied once to `stable_x.json.schemaN.bak`.
+- **Honour hunt**: `honour:` log lines on every mount/dismount and at saddling, plus Debug item "Mark: honour just changed".
+- Going back to 1.0.1 after a schema 3 save: delete `stable_x.json` and `stable_x.json.bak`, then rename `stable_x.json.schema2.bak` (the copy made before the first schema 3 save) to `stable_x.json`. 1.0.1 refuses schema 3 and may otherwise fall back to an older `.bak`.
+- Debug items: set sex now writes the corrected values; keyboard test alternates where the title goes.
+
+## [1.1.0-exp1] - experiment, not released
+
+Debug-only (`DebugMenu=1`); nothing changes for normal use. Finds out how the game keeps a horse's name and sex and what a store/take-out cycle does to health, cores, dirt and attributes. Writes only to a horse Hitchrail took out and nobody has saddled (lock-on text, sex feature); never to script globals or stable data.
+
+- New Debug menu items: Probe horses (read only), Test: set lock-on name, Test: game keyboard, Test: set sex female / male.
+- Read-only `probe:` log lines at store, take-out (after spawn, settled, before/after Hitchrail's attribute write) and after saddling: sex, name readers, cores, health, dirt, attributes 0-9, 24 body morphs.
+- `tools/find_in_globals.py` searches a globals dump for a name (ASCII and UTF-16).
+- Host test `tests/probe_test.cpp` (added to CI).
+
 ## [1.0.1] - 2026-12-06
 
 - **Fix: Emerald Ranch.** The table held the wrong point (1393, 353, a RedM-only entry that is not a Story Mode stable), so Hitchrail said "Go to a stablehand (nearest: Emerald Ranch, 570 m)" standing next to the stable. It now holds the real stable, (1211.55, -190.84), 7.5 m from where the bug was logged.

@@ -3,7 +3,10 @@
 #include "Config.h"
 #include "Context.h"
 #include "HorseInfo.h"
+#include "HorseKeeper.h"
 #include "HorseSnapshot.h"
+#include "NameMemory.h"
+#include "NameProbe.h"
 #include "Log.h"
 #include "Rotation.h"
 #include "Storage.h"
@@ -93,6 +96,7 @@ Job g_job;
 // ---- "out" records: record id -> the horse that was taken out ---------------------------------------------------
 struct Reapply { int horse = 0; nlohmann::json stats; ULONGLONG at = 0; };
 Reapply g_reapply;
+std::set<int> g_made;  // handles of horses Hitchrail created (exp2 honour hunt)
 std::map<std::string, rotation::OutTracker> g_out;
 ULONGLONG g_lastOutCheck = 0;
 
@@ -123,8 +127,16 @@ void outUpkeep() {
                 // instead of $120): put the stored attributes back, and log them before and after.
                 const nlohmann::json stats = rec->stats;
                 const int owned = it->second.handle;
+                const storage::HorseRecord keptRec = *rec;  // the record is dropped below; the keeper and the name memory work from this copy
+                NameProbe::logOwnership(owned, "saddled, before Hitchrail writes anything");
+                NameProbe::logState(owned, "after saddling, values the game gave it (before Hitchrail writes)");
                 HorseSnapshot::applyAttributes(owned, stats, "after saddling");
+                NameProbe::logState(owned, "after saddling, after Hitchrail attribute write");
                 g_reapply = {owned, stats, GetTickCount64() + 2500};  // the game may overwrite them while it registers the horse
+                // exp2: the game keeps no Hitchrail name, so it is remembered by look; the keeper puts name, look, sex, state and ranks back.
+                Storage::rememberName(names::lookFingerprint(keptRec.model, keptRec.assets), keptRec.givenName);
+                HorseKeeper::schedule(owned, HorseKeeper::fromRecord(keptRec), "after saddling", {500, 2500, 5000});
+                NameProbe::logOwnership(owned, "saddled, record dropped");
                 if (Storage::remove(id)) {
                     HR_INFO("Out: '%s' (%s) became your saddle horse (handle %d); the game owns it now, record dropped", name.c_str(), id.c_str(), it->second.handle);
                     g_out.erase(it);
@@ -598,7 +610,10 @@ void tick() {
     autoTick();
     recreatedTick();
     if (g_reapply.horse != 0 && GetTickCount64() >= g_reapply.at) {
-        if (ENTITY::DOES_ENTITY_EXIST(g_reapply.horse)) HorseSnapshot::applyAttributes(g_reapply.horse, g_reapply.stats, "2 s after saddling");
+        if (ENTITY::DOES_ENTITY_EXIST(g_reapply.horse)) {
+            HorseSnapshot::applyAttributes(g_reapply.horse, g_reapply.stats, "2 s after saddling");
+            NameProbe::logState(g_reapply.horse, "2 s after saddling, after Hitchrail attribute write");
+        }
         g_reapply = Reapply{};
     }
 }
@@ -629,6 +644,7 @@ void markOut(const std::string& recordId, int handle) {
     rotation::OutTracker t;
     t.handle = handle;
     g_out[recordId] = t;
+    g_made.insert(handle);
     HR_INFO("Out: record '%s' is out with horse %d", recordId.c_str(), handle);
 }
 
@@ -640,6 +656,21 @@ bool formerHorsePending() {
         if (tr.handle == temp) return false;  // a horse taken out earlier, not a former saddle horse
     return true;
 }
+
+int testHorse() {
+    for (const auto& kv : g_out) {
+        const int h = kv.second.handle;
+        if (h != 0 && ENTITY::DOES_ENTITY_EXIST(h)) return h;
+    }
+    return 0;
+}
+
+int outHandle(const std::string& recordId) {
+    const auto it = g_out.find(recordId);
+    return it != g_out.end() && it->second.handle != 0 && ENTITY::DOES_ENTITY_EXIST(it->second.handle) ? it->second.handle : 0;
+}
+
+bool madeHere(int handle) { return g_made.count(handle) != 0; }
 
 bool isOut(const std::string& recordId) {
     const storage::HorseRecord* r = Storage::find(recordId);

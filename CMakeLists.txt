@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.20)
-project(Hitchrail VERSION 1.0.1 LANGUAGES CXX)
+project(Hitchrail VERSION 1.1.0 LANGUAGES CXX)
 
 # Pre-release label shown in the log and the zip name. Empty it for a final release.
-set(HITCHRAIL_VERSION_SUFFIX "" CACHE STRING "Version suffix, e.g. -m1")
+set(HITCHRAIL_VERSION_SUFFIX "-exp2" CACHE STRING "Version suffix, e.g. -m1")
 set(HITCHRAIL_VERSION_FULL "${PROJECT_VERSION}${HITCHRAIL_VERSION_SUFFIX}")
 
 set(CMAKE_CXX_STANDARD 20)
@@ -34,6 +34,8 @@ add_library(Hitchrail SHARED
   src/HorseLog.cpp
   src/Storage.cpp
   src/Menu.cpp
+  src/NameProbe.cpp
+  src/HorseKeeper.cpp
     src/UiPrompt.cpp)
 
 # Import library for ScriptHookRDR2.dll, generated from our own export list. No Script Hook SDK involved.

@@ -142,6 +142,8 @@ void logNearby(const char* why) {
     Context::logNearbyPeds(why);
 }
 
+std::vector<int> nearbyHorses() { return collect(); }
+
 void tick() {
     if (config().logLevel != log::Level::Debug) return;
     const Ped saddle = PLAYER::_GET_SADDLE_HORSE_FOR_PLAYER(PLAYER::PLAYER_ID());
